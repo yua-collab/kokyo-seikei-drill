@@ -13,7 +13,7 @@ export default function Header({ title, stage, onStage, onlyWeak, onToggleWeak, 
           <div className="flex min-w-0 items-center gap-2">
             <button type="button" onClick={onHome} aria-label="ホーム" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-indigo-50 text-indigo-600 active:bg-indigo-100"><HomeIcon className="h-5 w-5" /></button>
             <div className="min-w-0">
-              <h1 className="truncate text-base font-extrabold leading-tight text-slate-900">共通テスト「公共」最速周回ワーク</h1>
+              <h1 className="truncate text-[15px] font-extrabold leading-tight text-slate-900">共通テスト「公共」最速周回ワーク</h1>
               <p className="truncate text-[11px] text-slate-500">{title}</p>
             </div>
           </div>

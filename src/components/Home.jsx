@@ -19,9 +19,9 @@ function StageRow({ stage, list, prog, onStart }) {
   const t = tally(list, stage, prog);
   const disabled = list.length === 0;
   return (
-    <button type="button" disabled={disabled} onClick={onStart} className="block w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-left active:bg-slate-50 disabled:opacity-40">
+    <button type="button" disabled={disabled} onClick={onStart} className="block w-full rounded-2xl border border-slate-200/80 bg-white px-4 py-3.5 text-left shadow-sm active:bg-slate-50 disabled:opacity-40">
       <div className="flex items-center justify-between">
-        <span className="font-bold"><span className="mr-1.5 rounded bg-indigo-600 px-1.5 py-0.5 text-xs text-white">{stage}</span>{STAGES[stage].name}</span>
+        <span className="text-base font-bold"><span className={`mr-2 rounded-md px-2 py-0.5 text-xs text-white ${{ A: 'bg-sky-500', B: 'bg-indigo-600', C: 'bg-rose-500' }[stage]}`}>STAGE {stage}</span>{STAGES[stage].name}</span>
         <span className="text-sm text-slate-600">{list.length}問 ›</span>
       </div>
       <div className="mt-2"><Bar t={t} /></div>
@@ -33,8 +33,8 @@ function StageRow({ stage, list, prog, onStart }) {
 export function Group({ title, chapterIds, filter, prog }) {
   const { go } = useNav();
   return (
-    <section className="mt-4 space-y-2 rounded-2xl bg-slate-100 p-3">
-      <h2 className="px-1 font-bold">{title}</h2>
+    <section className="mt-4 space-y-2.5">
+      <h2 className="px-1 text-lg font-extrabold">{title}</h2>
       {STAGE_IDS.map((s) => (
         <StageRow key={s} stage={s} prog={prog} list={entries(s, { chapterIds, filter }, prog)}
           onStart={() => go({ name: 'stage', stage: s, scope: { chapterIds, filter } })} />
@@ -46,6 +46,7 @@ export function Group({ title, chapterIds, filter, prog }) {
 export default function Home() {
   const prog = useProgress();
   const { go, openTrap } = useNav();
+  const goHomeToWork = () => go({ name: 'stage', stage: 'B', scope: {} });
   const [filter, setFilter] = useState('all');
   const [q, setQ] = useState('');
   const tags = useMemo(tagList, []);
@@ -53,7 +54,8 @@ export default function Home() {
 
   return (
     <main className="mx-auto max-w-lg px-4 pb-16 pt-5">
-      <h1 className="flex items-center gap-2 text-xl font-bold"><BookOpen className="text-indigo-600" />公共・政経 周回ワーク</h1>
+      <h1 className="flex items-center gap-2 text-xl font-extrabold"><BookOpen className="text-indigo-600" />共通テスト「公共」最速周回ワーク</h1>
+      <button type="button" onClick={goHomeToWork} className="mt-3 min-h-12 w-full rounded-2xl bg-indigo-600 text-sm font-bold text-white shadow-md shadow-indigo-200 active:scale-95">▶ すぐ演習に戻る（STAGE B）</button>
 
       <div className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1" role="radiogroup" aria-label="絞り込み">
         {FILTERS.map((f) => (
