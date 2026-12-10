@@ -1,74 +1,109 @@
-import { useEffect } from 'react';
-import { X, ArrowDown, AlertTriangle, Flame } from 'lucide-react';
+import { Fragment, useEffect } from 'react';
+import { X, ArrowRight, AlertTriangle, Flame, ChevronRight, Lightbulb, Scale } from 'lucide-react';
 import { useNav } from '../lib/nav.js';
-import { describeId } from '../lib/data.js';
+import { INDEX, cLabel, refTitle, trapsForNote } from '../lib/data.js';
+import { parseFlow } from '../lib/util.js';
 
-// 深掘りボトムシート（知識シート／ダミー選択肢の1行メモ）
-const first = (o, keys) => keys.map((k) => o[k]).find((v) => typeof v === 'string' && v);
-
-export default function Sheet({ sheet, onClose }) {
-  const { jump } = useNav();
+// 知識展開ボトムシート（プロトタイプの形：アンバーの💡見出し → 属性バッジ → 言い換え・イメージ補助
+// → つながり・因果フロー → 要約 → 共テひっかけ注意報 → インディゴの全幅ジャンプボタン）
+export default function Sheet({ note, onClose }) {
+  const { jump, openTrap } = useNav();
   useEffect(() => {
     const h = (e) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
   }, [onClose]);
-  if (!sheet) return null;
+  if (!note) return null;
 
-  const dummy = sheet.kind === 'dummy';
-  const n = sheet.data;
-  const title = dummy ? first(n, ['term', 'label', 'name', 'title']) : n.title;
-  const body = dummy ? first(n, ['note', 'text', 'desc', 'summary', 'memo']) : first(n, ['summary', 'text', 'body']);
-  const flow = Array.isArray(n.flow) ? n.flow : null;
+  const flow = parseFlow(note.flow);
+  const related = (note.relatedIds ?? []).filter((id) => INDEX.has(id));
+  const cIds = related.filter((id) => INDEX.get(id).stage === 'C');
+  const otherIds = related.filter((id) => INDEX.get(id).stage !== 'C');
+  const traps = trapsForNote(note);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end" role="dialog" aria-modal="true" aria-label={title}>
-      <button type="button" aria-label="閉じる" className="absolute inset-0 bg-black/40" onClick={onClose} />
-      <div className="relative max-h-[80vh] w-full overflow-y-auto rounded-t-3xl bg-white px-5 pb-8 pt-4 shadow-2xl" style={{ paddingBottom: 'calc(2rem + env(safe-area-inset-bottom))' }}>
-        <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-slate-300" />
-        <button type="button" onClick={onClose} aria-label="閉じる" className="absolute right-3 top-3 grid h-11 w-11 place-items-center rounded-full active:bg-slate-100"><X /></button>
-        <h2 className="pr-10 text-lg font-bold">{dummy && '🕵️ '}{title}</h2>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/45 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-label={note.title}>
+      <button type="button" aria-label="閉じる" className="absolute inset-0 cursor-default" onClick={onClose} />
+      <div className="animate-slide-up relative max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl" style={{ paddingBottom: 'calc(2rem + env(safe-area-inset-bottom))' }}>
+        <div className="mx-auto mb-4 h-1.5 w-12 rounded-full bg-slate-200" />
 
-        {n.badges?.length > 0 && (
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {n.badges.map((b) => <span key={b} className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-bold text-indigo-700">{b}</span>)}
+        <div className="mb-3 flex items-start justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <span className="rounded-xl bg-amber-100 p-2 text-amber-600"><Lightbulb className="h-5 w-5" /></span>
+            <h3 className="text-lg font-bold leading-snug text-slate-900">{note.title}</h3>
+          </div>
+          <button type="button" onClick={onClose} aria-label="閉じる" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-500 active:bg-slate-200"><X className="h-5 w-5" /></button>
+        </div>
+
+        {note.badges?.length > 0 && (
+          <div className="mb-4 flex flex-wrap gap-1.5">
+            {note.badges.map((b, i) => <span key={i} className="rounded-full border border-indigo-100 bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700">{b}</span>)}
           </div>
         )}
-        {n.alias && (
-          <div className="mt-3 rounded-xl bg-sky-50 p-3 text-sm text-sky-900">
-            <div className="mb-0.5 text-xs font-bold text-sky-700">言い換え・語源</div>{n.alias}
-          </div>
-        )}
-        {flow && (
-          <ol className="mt-3 space-y-1 text-sm">
-            {flow.map((f, i) => (
-              <li key={i}>
-                <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">{typeof f === 'string' ? f : JSON.stringify(f)}</div>
-                {i < flow.length - 1 && <ArrowDown size={16} className="mx-auto my-0.5 text-slate-400" />}
-              </li>
-            ))}
-          </ol>
-        )}
-        {body && <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-slate-800">{body}</p>}
-        {n.trap && (
-          <div className="mt-3 flex gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
-            <AlertTriangle size={18} className="mt-0.5 shrink-0" />
-            <div><div className="text-xs font-bold">ひっかけ注意報</div>{n.trap}</div>
-          </div>
-        )}
-        {n.relatedIds?.length > 0 && (
-          <div className="mt-4">
-            <div className="mb-1 text-xs font-bold text-slate-500">{dummy ? '共テ出題あり' : '関連する問題'}</div>
-            <div className="space-y-1.5">
-              {n.relatedIds.map((id) => (
-                <button key={id} type="button" onClick={() => jump(id)} className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-left text-sm active:bg-slate-50">
-                  {dummy && <Flame size={16} className="shrink-0 text-orange-500" />}
-                  <span className="flex-1">{describeId(id)}</span><span aria-hidden>›</span>
-                </button>
-              ))}
+
+        <div className="space-y-3">
+          {note.alias && (
+            <div className="rounded-2xl border border-slate-200/80 bg-slate-50 p-3.5">
+              <div className="mb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">言い換え・イメージ補助</div>
+              <p className="text-base font-semibold leading-relaxed text-slate-800">{note.alias}</p>
             </div>
-          </div>
-        )}
+          )}
+
+          {flow && flow.steps.length > 0 && (
+            <div className="rounded-2xl border border-indigo-100 bg-indigo-50/50 p-3.5">
+              <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-indigo-500">つながり・因果フロー</div>
+              <div className="flex flex-col items-stretch gap-1.5">
+                {flow.steps.map((step, i) => (
+                  <Fragment key={i}>
+                    <div className="rounded-xl border border-indigo-100 bg-white px-3 py-2 text-sm font-medium leading-relaxed text-slate-800 shadow-sm">{step}</div>
+                    {i < flow.steps.length - 1 && (
+                      <div className="flex items-center justify-center gap-1 text-indigo-400">
+                        {flow.joints[i] === '／' ? <span className="text-xs font-bold text-slate-400">／</span> : <ArrowRight className="h-4 w-4 rotate-90" />}
+                        {flow.joints[i] === '↔' && <span className="text-[11px] font-bold">対比</span>}
+                      </div>
+                    )}
+                  </Fragment>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {note.summary && <p className="px-1 text-[15px] leading-relaxed text-slate-600">{note.summary}</p>}
+
+          {note.trap && (
+            <div className="rounded-2xl border border-rose-200/80 bg-rose-50 p-3.5">
+              <div className="mb-1 flex items-center gap-1.5 text-xs font-bold text-rose-600"><AlertTriangle className="h-4 w-4" />共テひっかけ注意報</div>
+              <p className="text-[15px] font-medium leading-relaxed text-rose-900">{note.trap}</p>
+            </div>
+          )}
+
+          {traps.map((t) => (
+            <button key={t.id} type="button" onClick={() => { onClose(); openTrap(t.id); }}
+              className="flex w-full items-center justify-between rounded-2xl border-2 border-indigo-200 bg-white px-4 py-3 text-left text-sm font-bold text-indigo-700 active:scale-[0.98]">
+              <span className="flex items-center gap-2"><Scale className="h-4 w-4" />対比で確かめる：{t.items.join(' ／ ')}</span>
+              <ChevronRight className="h-4 w-4 shrink-0" />
+            </button>
+          ))}
+
+          {cIds.map((id) => (
+            <button key={id} type="button" onClick={() => jump(id)}
+              className="mt-2 flex w-full items-center justify-between rounded-2xl bg-indigo-600 px-4 py-3 text-left text-sm font-bold text-white shadow-md shadow-indigo-200 transition-all active:scale-[0.98]">
+              <span className="flex items-center gap-2"><Flame className="h-4 w-4 shrink-0 text-amber-300" />{cLabel(INDEX.get(id).item)} 共テ過去問で確認する</span>
+              <ChevronRight className="h-4 w-4 shrink-0" />
+            </button>
+          ))}
+
+          {otherIds.length > 0 && (
+            <div className="pt-1">
+              <div className="mb-1.5 px-1 text-[11px] font-bold text-slate-400">関連する問題（タップでジャンプ）</div>
+              <div className="flex flex-wrap gap-1.5">
+                {otherIds.map((id) => (
+                  <button key={id} type="button" onClick={() => jump(id)} className="rounded-full border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-800 active:bg-indigo-100">{refTitle(id)}</button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

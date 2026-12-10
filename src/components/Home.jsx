@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { BookOpen, Search } from 'lucide-react';
 import { useProgress } from '../lib/store.jsx';
 import { useNav } from '../lib/nav.js';
-import { chapters, entries, FILTERS, STAGES, STAGE_IDS, tagList, tally } from '../lib/data.js';
+import { traps, chapters, entries, FILTERS, STAGES, STAGE_IDS, tagList, tally } from '../lib/data.js';
 
 function Bar({ t }) {
   const w = (n) => `${t.total ? (n / t.total) * 100 : 0}%`;
@@ -45,7 +45,7 @@ export function Group({ title, chapterIds, filter, prog }) {
 
 export default function Home() {
   const prog = useProgress();
-  const { go } = useNav();
+  const { go, openTrap } = useNav();
   const [filter, setFilter] = useState('all');
   const [q, setQ] = useState('');
   const tags = useMemo(tagList, []);
@@ -64,6 +64,12 @@ export default function Home() {
         ))}
       </div>
 
+      {traps.length > 0 && (
+        <button type="button" onClick={() => openTrap(traps[0].id)} className="mt-4 flex w-full items-center justify-between rounded-2xl border-2 border-indigo-200 bg-white px-4 py-3.5 text-left active:bg-indigo-50">
+          <span><span className="block font-bold text-indigo-700">⚖ ひっかけ対比</span><span className="text-xs text-slate-500">似た用語を並べて、違いをタップで確かめる（{traps.length}セット）</span></span>
+          <span className="text-indigo-500">›</span>
+        </button>
+      )}
       {chapters.length === 0 && <p className="mt-8 text-center text-slate-500">データがありません（data-src を確認してください）。</p>}
       {chapters.length > 1 && <Group title="すべての章をまとめて" chapterIds={undefined} filter={filter} prog={prog} />}
       {chapters.map((ch) => <Group key={ch.chapterId} title={ch.title} chapterIds={[ch.chapterId]} filter={filter} prog={prog} />)}

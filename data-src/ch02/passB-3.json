@@ -1003,6 +1003,24 @@
       },
       "questions": [
         {
+          "answerKeys": [
+            "ア",
+            "ウ"
+          ],
+          "id": "qA",
+          "label": "問 〔A〕",
+          "options": {
+            "ア": "よって、哺乳類が生まれている",
+            "イ": "ついて、規制する法律は制定されていない",
+            "ウ": "ついて、国連の専門機関が規制する宣言を出している"
+          },
+          "pool": "p1",
+          "prompt": "空欄〔A〕に入る記述として適当なものを、次からすべて選べ（2つ）。",
+          "type": "multi_choice",
+          "review": [],
+          "negated": false
+        },
+        {
           "answer": "受精卵（胚）を壊してしまう",
           "id": "q3",
           "keywords": [
@@ -1093,21 +1111,9 @@
           "value": "技術に"
         },
         {
-          "answer": "よって、哺乳類が生まれている・ついて、国連の専門機関が規制する宣言を出している",
-          "answerKeys": [
-            "ア",
-            "ウ"
-          ],
-          "id": "A",
-          "kind": "word",
-          "pool": "p1",
-          "type": "blank",
-          "review": [
-            {
-              "code": "temp_fix",
-              "note": "仮修正: 本来は2語句の複数正解。最新v3ではkeyword+questionsに分ける形。画面確認用の暫定対応"
-            }
-          ]
+          "mark": "A",
+          "type": "keyword",
+          "value": "〔A〕"
         },
         {
           "type": "text",

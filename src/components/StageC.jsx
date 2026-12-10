@@ -3,7 +3,9 @@ import { Pin, ChevronRight } from 'lucide-react';
 import { useProgress } from '../lib/store.jsx';
 import { blanksOf } from '../lib/data.js';
 import { circ, getPool, isObj, lab, poolVals } from '../lib/util.js';
-import { Empty, ReviewFlags, Shell, TagChips, Thumb, thumbBtn } from './Shell.jsx';
+import { Thumb, thumbBtn } from './Shell.jsx';
+import { Empty, Pills, ReviewFlags, TagChips } from './ui.jsx';
+import { cLabel, isMastered } from '../lib/data.js';
 import { Rich, RichCtx } from './rich.jsx';
 
 const KIND = {
@@ -387,17 +389,21 @@ function UnsupportedC({ p, onNext, last }) {
 
 const VIEWS = { error_correction: ErrorCorrection, matching: Matching, cloze_combo: Cloze, choice: Choice, unsupported: UnsupportedC };
 
-export default function StageC({ list }) {
-  const [i, setI] = useState(0);
-  if (!list.length) return <Empty />;
+export default function StageC({ list, activeId, setActiveId }) {
+  const prog = useProgress();
+  if (!list.length) return <Empty message="STAGE C に表示できる問題がありません。" />;
+  const i = Math.max(0, list.findIndex((e) => e.item.id === activeId));
   const { item } = list[i];
-  const go = (d) => setI((x) => Math.min(list.length - 1, Math.max(0, x + d)));
+  const go = (d) => setActiveId(list[Math.min(list.length - 1, Math.max(0, i + d))].item.id);
   const View = VIEWS[item.type] ?? UnsupportedC;
+  const pills = list.map((e) => ({ id: e.item.id, label: cLabel(e.item), done: isMastered('C', e.item, prog) }));
   return (
-    <Shell title="STAGE C 共テ対策演習" pos={i + 1} total={list.length} onPrev={() => go(-1)} onNext={() => go(1)}>
+    <div>
+      <Pills items={pills} activeId={item.id} onPick={setActiveId} />
+      {item.source?.label && <span className="mb-3 inline-block rounded-full bg-indigo-100 px-3 py-1 text-xs font-bold text-indigo-700">{item.source.label}</span>}
       <View key={item.id} p={item} onNext={() => go(1)} last={i === list.length - 1} />
       <ReviewFlags review={item.review} />
       <TagChips tags={item.tags} />
-    </Shell>
+    </div>
   );
 }

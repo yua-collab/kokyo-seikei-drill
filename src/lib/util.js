@@ -80,3 +80,33 @@ export function useLongPress(onTap, onLong, ms = 500) {
     onContextMenu: (e) => e.preventDefault(),
   };
 }
+
+// 配列をランダムに並べ替える（シャッフル）
+export function shuffled(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// 文章の中の語句を強調するために分割する（keywords が本文に含まれる位置を {text, hit} で返す）
+export function splitByKeywords(text, keywords) {
+  const ks = [...new Set((keywords ?? []).filter((k) => k && text.includes(k)))].sort((a, b) => b.length - a.length);
+  if (!ks.length) return [{ text, hit: false }];
+  const re = new RegExp(`(${ks.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'g');
+  return text.split(re).filter((x) => x !== '').map((x) => ({ text: x, hit: ks.includes(x) }));
+}
+
+// 知識シートの flow（文字列）を「ステップ」と「つなぎ記号」に分ける
+// 例：「A → B ↔ C ／ D」→ steps: [A,B,C,D], joints: ['→','↔','／']
+export function parseFlow(flow) {
+  if (Array.isArray(flow)) return { steps: flow.map((f) => (typeof f === 'string' ? f : JSON.stringify(f))), joints: flow.slice(1).map(() => '→') };
+  if (typeof flow !== 'string' || !flow.trim()) return null;
+  const parts = flow.split(/\s*(→|↔|／|⇄)\s*/);
+  const steps = [];
+  const joints = [];
+  parts.forEach((x, i) => { if (i % 2 === 0) { if (x.trim()) steps.push(x.trim()); } else joints.push(x); });
+  return steps.length > 1 ? { steps, joints } : { steps, joints: [] };
+}

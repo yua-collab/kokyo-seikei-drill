@@ -61,6 +61,25 @@
       "questions": [
         {
           "answerKeys": [
+            "ア",
+            "イ"
+          ],
+          "id": "qB",
+          "label": "問 〔B〕",
+          "options": {
+            "ア": "透明性",
+            "イ": "公平・公正性",
+            "ウ": "逆進性",
+            "エ": "不可逆性"
+          },
+          "pool": "p2",
+          "prompt": "空欄〔B〕に入る語句として適当なものを、次からすべて選べ（2つ）。",
+          "type": "multi_choice",
+          "review": [],
+          "negated": false
+        },
+        {
+          "answerKeys": [
             "エ"
           ],
           "id": "q4",
@@ -140,21 +159,9 @@
           "value": "の保護がなされるとともに、経過の情報が社会的に共有され、"
         },
         {
-          "answer": "透明性・公平・公正性",
-          "answerKeys": [
-            "ア",
-            "イ"
-          ],
-          "id": "B",
-          "kind": "word",
-          "pool": "p2",
-          "type": "blank",
-          "review": [
-            {
-              "code": "temp_fix",
-              "note": "仮修正: 本来は2語句の複数正解。最新v3ではkeyword+questionsに分ける形。画面確認用の暫定対応"
-            }
-          ]
+          "mark": "B",
+          "type": "keyword",
+          "value": "〔B〕"
         },
         {
           "type": "text",

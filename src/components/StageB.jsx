@@ -1,356 +1,488 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Check, Eye, EyeOff, ChevronRight } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronRight, ChevronLeft, Lightbulb, Pin, RotateCcw, Shuffle, Sparkles, Undo2, HelpCircle, Layers } from 'lucide-react';
 import { useProgress } from '../lib/store.jsx';
 import { useNav } from '../lib/nav.js';
-import { blanksOf, walk } from '../lib/data.js';
-import { getPool, lab, noteIdsFor, pickChoices, poolVals, useLongPress } from '../lib/util.js';
-import { Empty, ReviewFlags, Shell, TagChips, Thumb, thumbBtn } from './Shell.jsx';
-import { NoteBtn, Rich, RichCtx } from './rich.jsx';
+import {
+  blanksOf, bLabel, cLabel, dummiesFor, dummyHotIds, dummySource, dummyTitle, isMastered, noteIdsForText, unitKeys, walk,
+} from '../lib/data.js';
+import { getPool, lab, poolVals, splitByKeywords, circ } from '../lib/util.js';
+import { Empty, ExplainBox, NoteBtn, Pills, ReviewFlags, Seg, TagChips, BottomPanel, PinBtn } from './ui.jsx';
+import { Rich, RichCtx } from './rich.jsx';
 import { Figure } from './Figures.jsx';
 
-const dummyText = (d) => d.term ?? d.label ?? d.name ?? d.title ?? '';
+// ---------------------------------------------------------------------------
+// 解説（explanations / memos）を、対応する空欄・設問に割り当てる。1件ずつ、そのすぐ下に出すため
+// ---------------------------------------------------------------------------
+function resolveExplanations(p) {
+  const blankIds = new Set(blanksOf(p).map((b) => String(b.id)));
+  const qById = new Map(p.questions.map((q) => [String(q.id), q]));
+  const marks = new Set();
+  walk([p.segments, p.figures], (o) => { if (o.type === 'keyword' && o.mark) marks.add(String(o.mark)); });
+  const byBlank = {};
+  const byQ = {};
+  const rest = [];
+  const add = (map, id, e) => { (map[id] ??= []).push(e); };
+  for (const [arr, kind] of [[p.explanations ?? [], 'exp'], [p.memos ?? [], 'memo']]) {
+    for (const e of arr) {
+      const ref = String(e.ref ?? '');
+      const item = { text: e.text, kind };
+      let q;
+      if (ref && blankIds.has(ref)) add(byBlank, ref, item);
+      else if (ref && qById.has(ref)) add(byQ, qById.get(ref).id, item);
+      else if (ref && marks.has(ref) && (q = p.questions.find((x) => x.prompt?.includes(`〔${ref}〕`) || x.label?.endsWith(ref)))) add(byQ, q.id, item);
+      else if (ref && (q = p.questions.find((x) => x.label?.includes(ref)))) add(byQ, q.id, item);
+      else rest.push(item);
+    }
+  }
+  return { byBlank, byQ, rest };
+}
 
-// ---------- 空欄カプセル ----------
-function Cap({ b, mode, isOpen, filled, active, mark, tries, onTap, onLong, noteIds, notes }) {
-  const press = useLongPress(onTap, onLong);
-  const width = { minWidth: `${Math.max(3, String(b.answer ?? '').length + 1)}em` };
+// ---------------------------------------------------------------------------
+// 空欄カプセル
+// ---------------------------------------------------------------------------
+function Cap({ b, text, mode, state, active, shaking, pinned, hasExp, expShown, onTap, onToggleExp, onPin, noteIds, notes, first, expItems, capId }) {
   const l = lab(b.id);
   const pre = b.mark ? `(${b.mark})` : '';
-  let cls = 'border-sky-300 bg-sky-100 text-sky-800';
-  let text = `${pre}${l || '　　'}`;
-  let shownAnswer = false;
-  if (mode === 'study') {
-    if (isOpen) {
-      shownAnswer = true;
-      cls = mark === 'pin' ? 'border-yellow-400 bg-yellow-200 text-yellow-950'
-        : mark === 'ok' ? 'border-slate-200 bg-slate-50 text-slate-400 opacity-60'
-        : 'border-indigo-300 bg-indigo-100 text-indigo-900';
-    } else if (mark === 'pin') cls = 'border-yellow-400 bg-sky-100 text-sky-800 ring-2 ring-yellow-300';
-  } else if (filled) {
-    shownAnswer = true;
-    cls = 'border-emerald-400 bg-emerald-100 text-emerald-900';
-  } else if (active) cls = 'border-indigo-600 bg-white text-indigo-700 ring-2 ring-indigo-400';
-  if (shownAnswer) text = `${pre}${b.answer ?? '（解答なし）'}`;
+  const width = { minWidth: `${Math.max(3.2, String(b.answer ?? '').length + 1.4)}em`, scrollMarginTop: 220 };
+  const showAnswer = mode === 'sheet' ? state === 'open' : !!state;
+  let cls = 'border border-indigo-200 bg-indigo-50 text-indigo-600 active:bg-indigo-100';
+  if (shaking) cls = 'animate-shake border border-rose-400 bg-rose-100 text-rose-700';
+  else if (showAnswer) {
+    if (pinned) cls = 'border border-amber-400 bg-amber-100 text-amber-900';
+    else if (mode === 'quiz' && state === 'peek') cls = 'border border-amber-300 bg-amber-50 text-amber-800';
+    else if (mode === 'quiz' && state === 'ng') cls = 'border border-rose-300 bg-rose-100 text-rose-800';
+    else cls = 'border border-emerald-300 bg-emerald-100/90 text-emerald-800';
+  } else if (active) cls = 'border border-indigo-600 bg-indigo-600 text-white shadow-sm ring-2 ring-indigo-300';
+
+  const bulbs = showAnswer && (hasExp || noteIds.length);
   return (
     <>
-      <span
-        {...press}
-        role="button"
-        tabIndex={0}
-        aria-label={shownAnswer ? `空欄${l}：${b.answer}` : `空欄${l}`}
-        className={`mx-0.5 inline-block min-h-9 cursor-pointer select-none rounded-full border px-3 py-1 text-center align-middle text-sm font-bold ${cls}`}
-        style={{ ...width, touchAction: 'manipulation', WebkitTouchCallout: 'none' }}
-      >
-        {mode === 'study' && isOpen && mark === 'pin' && '📌'}
-        {mode === 'practice' && filled && '✓ '}
-        {text}
-        {tries > 0 && !filled && <span className="ml-1 text-rose-600">✕</span>}
+      <span className="mx-0.5 my-0.5 inline-flex items-center align-baseline">
+        <button id={capId} type="button" onClick={onTap} style={width} aria-label={showAnswer ? `空欄${l}：${text}` : `空欄${l}${mode === 'sheet' ? '：タップで答えを表示' : '：タップして選ぶ'}`}
+          className={`inline-flex min-h-9 items-center justify-center gap-1 rounded-lg px-2.5 py-0.5 text-[15px] font-bold transition-all ${cls}`}>
+          {showAnswer ? (
+            <span>{pinned && '📌 '}{pre}{text ?? '（解答なし）'}</span>
+          ) : (
+            <span className="flex items-center gap-1">
+              {(l || pre) && <span className="text-[11px] opacity-75">{pre}{l}</span>}
+              <span>{mode === 'sheet' ? 'タップ' : '？？？'}</span>
+            </span>
+          )}
+        </button>
+        {bulbs && (
+          <button type="button" aria-label="解説・知識を見る" aria-expanded={hasExp ? expShown : undefined} onClick={hasExp ? onToggleExp : () => noteIds[0] && onToggleExp()}
+            className={`ml-0.5 grid h-8 w-8 place-items-center rounded-full text-amber-500 transition-colors active:bg-amber-100 ${expShown ? 'bg-amber-100' : ''}`}>
+            <Lightbulb className="h-4 w-4" />
+          </button>
+        )}
+        {mode === 'sheet' && showAnswer && (
+          <button type="button" aria-pressed={pinned} aria-label={pinned ? '要復習を外す' : '要復習にピン留め'} onClick={onPin}
+            className={`grid h-8 w-8 place-items-center rounded-full transition-colors ${pinned ? 'bg-amber-100 text-amber-600' : 'text-slate-300 active:bg-slate-100'}`}>
+            <Pin className="h-4 w-4" />
+          </button>
+        )}
       </span>
-      {shownAnswer && <NoteBtn ids={noteIds} notes={notes} />}
+      {showAnswer && first && expShown && (
+        <ExplainBox items={expItems}
+          footer={noteIds.length > 0 && (
+            <span className="mt-2 flex flex-wrap gap-1.5">{noteIds.map((id) => <NoteLink key={id} note={notes[id]} />)}</span>
+          )} />
+      )}
     </>
   );
 }
 
-// ---------- 設問（本文に空欄が無いもの） ----------
-function useDone(key, prog) {
-  const [done, setDone] = useState(false);
-  const [tried, setTried] = useState(false);
-  const finish = (ok) => { if (!tried) prog.answer(key, ok); setTried(true); setDone(true); };
-  return { done, finish };
+function NoteLink({ note }) {
+  const { openNote } = useNav();
+  return (
+    <button type="button" onClick={() => openNote(note)} className="inline-flex min-h-9 items-center gap-1 rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800 active:bg-amber-200">
+      <Lightbulb className="h-3.5 w-3.5" />{note.title}
+    </button>
+  );
 }
 
-function SelfJudge({ k, label, prompt, answer, sub }) {
+// ---------------------------------------------------------------------------
+// 設問（本文に空欄が無いもの）
+// ---------------------------------------------------------------------------
+const Label = ({ q }) => <span className="mr-1 text-indigo-600">{q.label}</span>;
+
+// 考える → 模範解答（キーワード強調）→ ◎／△／×（同じカードの中で完結）
+function SelfJudge({ k, q, ex, sub }) {
   const prog = useProgress();
   const [show, setShow] = useState(false);
-  const [res, setRes] = useState(null);
-  const judge = (r, m) => {
-    setRes(r);
-    if (m === 'ok') prog.answer(k, true);
-    else if (m === 'pin') { prog.setMark(k, 'pin'); }
-    else prog.answer(k, false);
+  const rating = prog.wrong[k] ? 'ng' : prog.mark[k] === 'pin' ? 'pin' : prog.mark[k] === 'ok' ? 'ok' : null;
+  const rate = (r) => {
+    if (r === 'ok') prog.master(k, true);
+    else if (r === 'pin') { prog.setWrong(k, false); prog.pin(k, true); } else prog.answer(k, false);
   };
+  const parts = splitByKeywords(q.answer ?? '', q.keywords);
+  const R = [['ok', '◎ バッチリ'], ['pin', '△ あやしい'], ['ng', '× もう一回']];
+  const tone = { ok: 'border-emerald-600 bg-emerald-600 text-white', pin: 'border-amber-400 bg-amber-300 text-amber-950', ng: 'border-rose-600 bg-rose-600 text-white' };
   return (
-    <div className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-      <div className="text-sm font-bold"><span className="mr-1 text-indigo-600">{label}</span><span className="whitespace-pre-line">{prompt}</span></div>
+    <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
+      <div className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-indigo-600"><HelpCircle className="h-4 w-4" />{q.label}（要点タップ確認）</div>
+      <p className="mb-3 whitespace-pre-line text-base font-bold leading-relaxed text-slate-800">{q.prompt}</p>
       {!show ? (
-        <button type="button" onClick={() => setShow(true)} className="mt-3 h-12 w-full rounded-xl border-2 border-dashed border-slate-300 text-slate-500 active:bg-slate-50">タップで模範解答を表示</button>
+        <button type="button" onClick={() => setShow(true)} className="min-h-12 w-full rounded-xl bg-slate-100 py-3 text-sm font-bold text-slate-600 transition-colors active:bg-slate-200">頭の中でイメージしたらタップして確認</button>
       ) : (
-        <div className="mt-3">
-          <div className="rounded-xl bg-indigo-50 p-3 text-sm leading-relaxed text-indigo-950"><div className="text-xs font-bold text-indigo-600">模範解答</div><span className="whitespace-pre-line">{answer ?? '（解答なし・紙面で確認）'}</span>{sub}</div>
-          {res ? (
-            <p className="mt-2 text-sm font-bold">{res === 'ok' ? '◎ できた' : res === 'pin' ? '△ あやしい（📌要復習）' : '× できなかった'}</p>
-          ) : (
-            <div className="mt-2 grid grid-cols-3 gap-2">
-              <button type="button" onClick={() => judge('ok', 'ok')} className="h-12 rounded-xl bg-emerald-600 font-bold text-white">◎</button>
-              <button type="button" onClick={() => judge('pin', 'pin')} className="h-12 rounded-xl bg-yellow-300 font-bold text-yellow-950">△</button>
-              <button type="button" onClick={() => judge('ng', 'ng')} className="h-12 rounded-xl bg-rose-600 font-bold text-white">×</button>
+        <div className="animate-fade-in space-y-3">
+          <div className="rounded-xl border border-indigo-100 bg-indigo-50/70 p-3 text-[15px] leading-loose text-slate-800">
+            {q.answer == null ? '（解答なし・紙面で確認）' : parts.map((x, i) => x.hit
+              ? <span key={i} className="rounded bg-indigo-100 px-1 font-extrabold text-indigo-700">{x.text}</span>
+              : <span key={i} className="whitespace-pre-line">{x.text}</span>)}
+            {sub}
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-slate-500">理解度：</span>
+            <div className="grid flex-1 grid-cols-3 gap-2">
+              {R.map(([r, text]) => (
+                <button key={r} type="button" aria-pressed={rating === r} onClick={() => rate(r)}
+                  className={`min-h-11 rounded-lg border px-1 py-2 text-xs font-bold transition-all active:scale-95 ${rating === r ? tone[r] : 'border-slate-200 bg-white text-slate-600'}`}>{text}</button>
+              ))}
             </div>
-          )}
+          </div>
+          <ExplainBox items={ex} />
         </div>
       )}
     </div>
   );
 }
 
-function ChoiceQ({ p, q, k }) {
+// 語群のない語句：答えと「合っていた／違った」を同じ場所・同じ高さに出す（2段階にしない）
+function AnswerJudge({ k, q, ex }) {
   const prog = useProgress();
-  const { done, finish } = useDone(k, prog);
+  const [open, setOpen] = useState(false);
+  const rating = prog.wrong[k] ? 'ng' : prog.mark[k] === 'ok' ? 'ok' : null;
+  return (
+    <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
+      <p className="mb-3 text-base font-bold leading-relaxed text-slate-800"><Label q={q} /><span className="whitespace-pre-line">{q.prompt}</span></p>
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-label={open ? '答えを隠す' : '答えを見る'}
+        className={`mb-2 min-h-12 w-full rounded-xl px-3 py-3 text-center text-lg font-bold transition-all ${open ? 'bg-indigo-50 text-indigo-800' : 'bg-rose-500/90 text-white/90'}`}>
+        {open ? (q.answer ?? '（解答なし・紙面で確認）') : 'タップして答えを見る'}
+      </button>
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" aria-pressed={rating === 'ok'} onClick={() => { setOpen(true); prog.master(k, true); }}
+          className={`min-h-12 rounded-xl text-sm font-bold transition-all active:scale-95 ${rating === 'ok' ? 'bg-emerald-600 text-white' : 'border border-emerald-300 bg-emerald-50 text-emerald-800'}`}>✓ 合っていた</button>
+        <button type="button" aria-pressed={rating === 'ng'} onClick={() => { setOpen(true); prog.answer(k, false); }}
+          className={`min-h-12 rounded-xl text-sm font-bold transition-all active:scale-95 ${rating === 'ng' ? 'bg-rose-600 text-white' : 'border border-rose-300 bg-rose-50 text-rose-800'}`}>✗ 違った</button>
+      </div>
+      {rating && <div className="mt-2"><ExplainBox items={ex} /></div>}
+    </div>
+  );
+}
+
+// 選択式：選んだ瞬間に ⭕／❌。間違えたら揺れて、もう一度選べる
+function ChoiceQ({ p, ch, q, k, ex }) {
+  const prog = useProgress();
   const multi = q.type === 'multi_choice';
-  const [sel, setSel] = useState([]);
-  const opts = Object.entries(q.options ?? {});
   const want = q.answerKeys ?? [];
+  const [sel, setSel] = useState([]);
+  const [tries, setTries] = useState(0);
+  const [done, setDone] = useState(false);
+  const [peeked, setPeeked] = useState(false);
+  const [shake, setShake] = useState(null);
+  const [bad, setBad] = useState(() => new Set());
+  const opts = Object.entries(q.options ?? {});
   const same = (a) => a.length === want.length && a.every((x) => want.includes(x));
+  const record = (ok) => { if (tries === 0) prog.answer(k, ok); setTries((t) => t + 1); };
+  const buzz = (id) => { setShake(id); setTimeout(() => setShake(null), 400); };
+
   const tap = (key) => {
     if (done) return;
-    if (!multi) { setSel([key]); finish(want.includes(key)); }
-    else setSel((s) => (s.includes(key) ? s.filter((x) => x !== key) : [...s, key]));
+    if (!multi) {
+      if (want.includes(key)) { setSel([key]); record(true); setDone(true); } else { setBad((s) => new Set(s).add(key)); record(false); buzz(key); }
+    } else setSel((s) => (s.includes(key) ? s.filter((x) => x !== key) : [...s, key]));
   };
-  const ok = same(sel);
+  const check = () => {
+    if (same(sel)) { record(true); setDone(true); } else { record(false); buzz('multi'); }
+  };
+  const peek = () => { setPeeked(true); setDone(true); setSel(want); };
+
   return (
-    <div className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
-      <div className="text-sm font-bold">
-        <span className="mr-1 text-indigo-600">{q.label}</span><span className="whitespace-pre-line">{q.prompt}</span>
+    <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
+      <div className="mb-3 text-base font-bold leading-relaxed text-slate-800">
+        <Label q={q} /><span className="whitespace-pre-line">{q.prompt}</span>
         {q.negated && <span className="ml-1 rounded bg-rose-100 px-1.5 py-0.5 text-xs text-rose-700">適当でないもの</span>}
         {multi && <span className="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600">すべて選ぶ</span>}
       </div>
-      <div className="mt-3 space-y-2">
+      <div className="grid grid-cols-1 gap-2">
         {opts.map(([key, text]) => {
           const isAns = want.includes(key);
           const on = sel.includes(key);
-          let cls = on ? 'border-indigo-500 bg-indigo-50' : 'border-slate-200 bg-white';
-          let mark = '';
-          if (done) {
-            if (isAns) { cls = 'border-emerald-500 bg-emerald-50'; mark = '○ '; }
-            else if (on) { cls = 'border-rose-500 bg-rose-50'; mark = '× '; }
-          }
+          const isBad = bad.has(key);
+          let cls = on ? 'border-indigo-500 bg-indigo-50 text-indigo-900' : 'border-slate-200 bg-slate-50 text-slate-700 active:bg-slate-100';
+          let tag = null;
+          if (done && isAns) { cls = 'border-emerald-400 bg-emerald-50 text-emerald-800'; tag = peeked ? '正解' : '⭕ 正解！'; }
+          else if (isBad) { cls = 'border-rose-400 bg-rose-50 text-rose-800'; tag = '❌ 不正解'; }
+          else if (done) cls = 'border-slate-200 bg-white text-slate-400';
+          const nids = done && !multi ? noteIdsForText(text, ch, p.id) : [];
           return (
-            <button key={key} type="button" onClick={() => tap(key)} aria-pressed={on} className={`flex min-h-12 w-full items-start gap-2 rounded-xl border-2 px-3 py-2 text-left text-sm ${cls}`}>
-              <span className="font-bold">{mark}{key}</span><span className="flex-1">{text}</span>
-            </button>
+            <div key={key} className={`flex items-center gap-1 ${shake === key ? 'animate-shake' : ''}`}>
+              <button type="button" disabled={done || isBad} onClick={() => tap(key)} aria-pressed={on}
+                className={`flex min-h-12 flex-1 items-center justify-between gap-2 rounded-xl border p-3 text-left text-[15px] font-bold transition-all ${cls}`}>
+                <span><span className="mr-1.5">{key}.</span>{text}</span>
+                {tag && <span className="shrink-0 text-xs">{tag}</span>}
+              </button>
+              {nids.length > 0 && <NoteBtn ids={nids.slice(0, 1)} notes={ch.notes} />}
+            </div>
           );
         })}
       </div>
-      {multi && !done && <button type="button" disabled={!sel.length} onClick={() => finish(same(sel))} className="mt-3 h-12 w-full rounded-xl bg-indigo-600 font-bold text-white disabled:opacity-40">答え合わせ</button>}
-      {!done && !multi && <button type="button" onClick={() => finish(false)} className="mt-2 h-10 text-xs text-slate-500">わからないので答えを見る</button>}
-      {multi && !done && <button type="button" onClick={() => { setSel(want); finish(false); }} className="mt-1 h-10 text-xs text-slate-500">わからないので答えを見る</button>}
-      {done && <p className="mt-3 text-sm font-bold">{ok ? '○ 正解' : `× 正解：${want.join('、') || '（解答なし）'}`}</p>}
+      {multi && !done && (
+        <button type="button" disabled={!sel.length} onClick={check} className={`mt-3 min-h-12 w-full rounded-xl bg-indigo-600 text-sm font-bold text-white transition-all disabled:opacity-40 ${shake === 'multi' ? 'animate-shake' : ''}`}>答え合わせ</button>
+      )}
+      {multi && !done && tries > 0 && <p className="mt-2 text-center text-sm font-bold text-rose-600">❌ 組み合わせが違います。もう一度選び直せます</p>}
+      {!done && (
+        <button type="button" onClick={peek} className="mt-2 min-h-10 w-full text-xs text-slate-500">わからないので答えを見る（誤答には記録しません）</button>
+      )}
+      {done && (
+        <div className="animate-fade-in mt-2 space-y-1.5">
+          <p className={`text-sm font-bold ${peeked ? 'text-slate-600' : 'text-emerald-700'}`}>{peeked ? `答えを見ました：${want.join('、') || '（解答なし）'}` : '⭕ 正解！'}</p>
+          <ExplainBox items={ex} />
+        </div>
+      )}
     </div>
   );
 }
 
-function Question({ p, q }) {
+function Question({ p, ch, q, ex }) {
   const k = `${p.id}#${q.id}`;
-  if (q.type === 'choice' || q.type === 'multi_choice') return <ChoiceQ p={p} q={q} k={k} />;
-  const sub = q.type === 'short_text' && q.keywords?.length
-    ? <div className="mt-2 text-xs text-indigo-700">チェックする語：{q.keywords.join('／')}</div>
-    : q.answerCode ? <div className="mt-1 text-xs text-indigo-700">表の記号：{q.answerCode}</div> : null;
-  return <SelfJudge k={k} label={q.label} prompt={q.prompt} answer={q.answer} sub={sub} />;
+  if (q.type === 'choice' || q.type === 'multi_choice') return <ChoiceQ p={p} ch={ch} q={q} k={k} ex={ex} />;
+  if (q.type === 'short_text') {
+    const sub = q.answerCode ? <div className="mt-1 text-xs text-indigo-700">表の記号：{q.answerCode}</div> : null;
+    return <SelfJudge k={k} q={q} ex={ex} sub={sub} />;
+  }
+  return <AnswerJudge k={k} q={q} ex={ex} />;
 }
 
-// ---------- 解説・メモ・ダミー回収 ----------
-function Extras({ p, ch }) {
-  const { openDummy } = useNav();
-  const dummies = useMemo(() => {
-    const used = new Set();
-    const cand = new Set();
-    walk([p.segments, p.figures], (o) => { if (o.type === 'blank' && o.answer) used.add(o.answer); });
-    for (const q of p.questions) {
-      for (const k of q.answerKeys ?? []) if (q.options?.[k]) used.add(q.options[k]);
-      for (const [k, t] of Object.entries(q.options ?? {})) if (!(q.answerKeys ?? []).includes(k)) cand.add(t);
-    }
-    for (const pool of Object.values(p.pools ?? {})) for (const v of poolVals(pool)) if (!used.has(v)) cand.add(v);
-    const seen = new Map();
-    for (const d of ch.dummyNotes ?? []) {
-      const t = dummyText(d);
-      if (d.forId === p.id || (t && [...cand].some((c) => c === t || c.includes(t)))) seen.set(d.id ?? t, d);
-    }
-    return [...seen.values()];
-  }, [p, ch]);
-
-  const hasText = p.explanations.length || p.memos.length;
+// ---------------------------------------------------------------------------
+// ダミー選択肢「ついでに回収」パネル
+// ---------------------------------------------------------------------------
+function DummyPanel({ p, ch }) {
+  const { jump } = useNav();
+  const list = useMemo(() => dummiesFor(p, ch), [p, ch]);
+  const [openSet, setOpenSet] = useState(() => new Set());
+  if (!list.length) return null;
+  const toggle = (i) => setOpenSet((s) => { const n = new Set(s); if (n.has(i)) n.delete(i); else n.add(i); return n; });
   return (
-    <>
-      {dummies.length > 0 && (
-        <div className="mt-4">
-          <div className="mb-1 text-xs font-bold text-slate-500">使わなかった選択肢（タップで正体が分かる）</div>
-          <div className="flex flex-wrap gap-2">
-            {dummies.map((d, i) => (
-              <button key={i} type="button" onClick={() => openDummy(d)} className="h-11 rounded-full bg-slate-100 px-4 text-sm active:bg-slate-200">
-                {d.relatedIds?.length ? '🔥 ' : '🕵️ '}{dummyText(d) || 'ダミー'}
+    <div className="mt-5 rounded-2xl border border-amber-200/80 bg-amber-50/70 p-4">
+      <div className="mb-1 flex items-center gap-1.5 text-sm font-extrabold text-amber-800"><Sparkles className="h-4 w-4 text-amber-500" />ダミー選択肢「ついでに回収」チップ</div>
+      <p className="mb-3 text-xs text-amber-700/90">正解にならなかった選択肢こそ共テで狙われる！タップして1行で正体を回収しよう。</p>
+      <div className="space-y-2">
+        {list.map((d, i) => {
+          const isOpen = openSet.has(i);
+          const hot = dummyHotIds(d);
+          return (
+            <div key={d.id ?? i} className="overflow-hidden rounded-xl border border-amber-200/70 bg-white shadow-sm">
+              <button type="button" aria-expanded={isOpen} onClick={() => toggle(i)} className="flex min-h-12 w-full items-center justify-between gap-2 p-3 text-left">
+                <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-500">{dummySource(d, p)}</span>
+                  <span className="text-sm font-bold text-slate-800">{dummyTitle(d) || 'ダミー'}</span>
+                  {hot.map((id) => <span key={id} className="shrink-0 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-extrabold text-rose-700">🔥 {cLabel(ch.stageC.find((x) => x.id === id) ?? { section: '?', no: '?' })}で出題あり</span>)}
+                </span>
+                <ChevronRight className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${isOpen ? 'rotate-90' : ''}`} />
               </button>
-            ))}
-          </div>
-        </div>
-      )}
-      {hasText > 0 && (
-        <details className="mt-4 rounded-xl bg-white p-3 ring-1 ring-slate-200">
-          <summary className="min-h-9 cursor-pointer text-sm font-bold text-slate-700">解説・メモを見る</summary>
-          <ul className="mt-2 space-y-2 text-sm leading-relaxed">
-            {p.explanations.map((e, i) => (
-              <li key={`e${i}`}><span className="mr-1 rounded bg-indigo-50 px-1.5 py-0.5 text-xs font-bold text-indigo-700">解説{e.ref ? `｜${lab(e.ref) || e.ref}` : ''}</span><span className="whitespace-pre-line">{e.text}</span></li>
-            ))}
-            {p.memos.map((m, i) => (
-              <li key={`m${i}`}><span className="mr-1 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-bold text-slate-600">メモ{m.ref ? `｜${m.ref}` : ''}</span><span className="whitespace-pre-line">{m.text}</span></li>
-            ))}
-          </ul>
-        </details>
-      )}
-    </>
+              {isOpen && (
+                <div className="animate-fade-in border-t border-slate-100 bg-slate-50/50 px-3 pb-3 pt-1 text-sm text-slate-600">
+                  <p className="mt-2 leading-relaxed">{d.desc}</p>
+                  {d.origin === 'ai' && <p className="mt-1 text-[11px] text-slate-400">※ 冊子に解説が無いため、一般知識で補った説明です</p>}
+                  {hot.map((id) => (
+                    <button key={id} type="button" onClick={() => jump(id)} className="mt-2 mr-2 inline-flex min-h-9 items-center gap-1 rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm active:bg-rose-700">
+                      🔥 {cLabel(ch.stageC.find((x) => x.id === id) ?? { section: '?', no: '?' })}で出題あり<ChevronRight className="h-3.5 w-3.5" />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
-// ---------- 1問ぶんの画面 ----------
-function ProblemB({ p, ch, mode, onNext, last }) {
+// ---------------------------------------------------------------------------
+// 1問ぶんの画面
+// ---------------------------------------------------------------------------
+const initialState = { solved: {}, open: {}, exp: {}, active: null };
+
+function ProblemB({ p, ch, mode, saved, onSave, onPrev, onNext, hasPrev, hasNext }) {
   const prog = useProgress();
   const blanks = useMemo(() => blanksOf(p), [p]);
-  const [open, setOpen] = useState({});
-  const [filled, setFilled] = useState({});
-  const [tried, setTried] = useState({});
-  const [active, setActive] = useState(null);
-  const [peek, setPeek] = useState(false);
+  const expl = useMemo(() => resolveExplanations(p), [p]);
+  const [st, setSt] = useState(saved ?? initialState);
+  const [shake, setShake] = useState(null);
+  const [reveal, setReveal] = useState(false);
+  const patch = (fn) => setSt((s) => ({ ...s, ...fn(s) }));
+  useEffect(() => { onSave(st); }, [st]); // eslint-disable-line react-hooks/exhaustive-deps
   const key = (id) => `${p.id}#${id}`;
+  const units = unitKeys('B', p);
+
+  // モードを切り替えたら、選択中の空欄は閉じる
+  useEffect(() => { patch(() => ({ active: null })); setReveal(false); }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const active = mode === 'quiz' ? st.active : null;
+  const ab = blanks.find((b) => b.id === active) ?? null;
 
   useEffect(() => {
-    if (mode === 'practice') setActive((a) => a ?? blanks.find((b) => !filled[b.id])?.id ?? null);
-    setPeek(false);
-  }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!ab) return;
+    document.getElementById(`cap-${p.id}-${ab.id}`)?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+  }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const advance = (f) => { setPeek(false); setActive(blanks.find((b) => !f[b.id])?.id ?? null); };
-  const fill = (b, ok) => {
-    if (!(tried[b.id]?.length)) prog.answer(key(b.id), ok);
-    const f = { ...filled, [b.id]: true };
-    setFilled(f);
-    advance(f);
+  const nextAfter = (id, solved) => {
+    const i = blanks.findIndex((b) => b.id === id);
+    const order = [...blanks.slice(i + 1), ...blanks.slice(0, i)];
+    return order.find((b) => !solved[b.id])?.id ?? null;
+  };
+  const finish = (b, how) => {
+    const solved = { ...st.solved, [b.id]: how };
+    setSt((s) => ({ ...s, solved, active: nextAfter(b.id, solved) }));
+    setReveal(false);
   };
   const choose = (b, v) => {
-    if (v === b.answer) return fill(b, true);
-    setTried((t) => ({ ...t, [b.id]: [...(t[b.id] ?? []), v] }));
-    if (!tried[b.id]?.length) prog.answer(key(b.id), false);
+    if (v === b.answer) { prog.answer(key(b.id), true); finish(b, 'ok'); } else { setShake(b.id); setTimeout(() => setShake(null), 400); }
   };
+  const judge = (b, ok) => { prog.answer(key(b.id), ok); finish(b, ok ? 'ok' : 'ng'); };
+  const peek = (b) => finish(b, 'peek');
 
-  const tapStudy = (b) => {
-    const m = prog.mark[key(b.id)];
-    if (!open[b.id]) setOpen((o) => ({ ...o, [b.id]: true }));
-    else if (m !== 'ok') prog.setMark(key(b.id), 'ok');
-    else setOpen((o) => ({ ...o, [b.id]: false }));
+  const tapCap = (b) => {
+    if (mode === 'sheet') {
+      const wasOpen = !!st.open[b.id];
+      patch((s) => ({ open: { ...s.open, [b.id]: !wasOpen } }));
+      if (!wasOpen) prog.answer(key(b.id), true);
+      return;
+    }
+    if (st.solved[b.id]) toggleExp(b.id);
+    else { patch(() => ({ active: b.id })); setReveal(false); }
   };
-  const longStudy = (b) => {
-    if (open[b.id]) prog.setMark(key(b.id), prog.mark[key(b.id)] === 'pin' ? null : 'pin');
-  };
+  const toggleExp = (id) => patch((s) => ({ exp: { ...s.exp, [id]: !(s.exp[id] ?? true) } }));
 
   const renderBlank = (s) => {
     const b = blanks.find((x) => x.id === s.id) ?? s;
     const k = key(b.id);
+    const state = mode === 'sheet' ? (st.open[b.id] ? 'open' : null) : st.solved[b.id];
+    const nIds = noteIdsForText(b.answer, ch, p.id);
+    const items = expl.byBlank[b.id];
     return (
-      <Cap
-        b={{ ...b, mark: s.mark }} mode={mode} isOpen={!!open[b.id]} filled={!!filled[b.id]} active={active === b.id}
-        mark={prog.mark[k]} tries={tried[b.id]?.length ?? 0}
-        onTap={() => (mode === 'study' ? tapStudy(b) : !filled[b.id] && (setActive(b.id), setPeek(false)))}
-        onLong={() => mode === 'study' && longStudy(b)}
-        noteIds={noteIdsFor(b, ch.notes)} notes={ch.notes}
-      />
+      <Cap b={{ ...b, mark: s.mark }} text={b.answer} mode={mode} state={state} active={active === b.id} shaking={shake === b.id}
+        pinned={prog.mark[k] === 'pin'} hasExp={!!items?.length} expShown={st.exp[b.id] ?? true}
+        onTap={() => tapCap(b)} onToggleExp={() => toggleExp(b.id)} onPin={() => prog.pin(k, prog.mark[k] !== 'pin')}
+        noteIds={nIds} notes={ch.notes} first={blanks.find((x) => x.id === s.id) === s} expItems={items} capId={`cap-${p.id}-${b.id}`} />
     );
   };
 
-  const allOpen = blanks.length > 0 && blanks.every((b) => open[b.id]);
-  const setAll = (v) => setOpen(Object.fromEntries(blanks.map((b) => [b.id, v])));
-  const hidePins = () => setOpen((o) => {
-    const n = { ...o };
-    for (const b of blanks) if (prog.mark[key(b.id)] === 'pin') n[b.id] = false;
-    return n;
-  });
-
-  const ab = blanks.find((b) => b.id === active);
-  const pool = ab?.kind === 'choice' ? getPool(p.pools, ab.pool) : null;
-  const chips = ab && pool ? pickChoices(poolVals(pool), ab.answer) : null;
-  const allFilled = blanks.every((b) => filled[b.id]);
-  const touched = Object.values(open).some(Boolean) || Object.keys(filled).length > 0;
-  const figures = p.figures.map((f, i) => <Figure key={i} f={f} page={p.page} />);
+  const reset = () => { setSt(initialState); setReveal(false); };
+  const allPinned = units.length > 0 && units.every((u) => prog.mark[u] === 'pin');
+  const anyPin = units.some((u) => prog.mark[u] === 'pin');
+  const done = isMastered('B', p, prog);
+  const pool = ab ? getPool(p.pools, ab.pool) : null;
+  const chips = ab && pool ? [...new Set(poolVals(pool))] : null;
 
   return (
-    <RichCtx.Provider value={{ renderBlank, notes: ch.notes }}>
-      <h2 className="text-base font-bold">問{p.no}　{p.title}</h2>
-      {p.page != null && <div className="text-xs text-slate-500">ワーク p.{p.page}</div>}
-      {p.segments.length > 0 && (
-        <div className="mt-3 rounded-2xl bg-white p-4 text-base leading-[2.4] ring-1 ring-slate-200"><Rich v={p.segments} /></div>
+    <RichCtx.Provider value={{ renderBlank, notes: ch.notes, ch, ownerId: p.id }}>
+      <div className="mb-3 flex items-end justify-between gap-2">
+        <div>
+          <h2 className="text-lg font-extrabold leading-snug text-slate-900">{bLabel(p)}　{p.title}</h2>
+          {p.page != null && <div className="text-xs text-slate-400">ワーク p.{p.page}</div>}
+        </div>
+        <div className="flex items-center gap-1.5">
+          <button type="button" onClick={reset} aria-label="この問題をやり直す" title="やり直す" className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200 bg-white text-slate-500 active:bg-slate-50"><RotateCcw className="h-4 w-4" /></button>
+          <PinBtn on={anyPin} onClick={() => prog.pin(units, !allPinned)} label={anyPin ? '要復習を外す' : '要復習にピン留め'} />
+        </div>
+      </div>
+
+      <p className="mb-2 px-1 text-xs text-slate-500">
+        {mode === 'quiz'
+          ? '空欄をタップ → 下の選択肢から選びます。正解すると次の空欄へ自動で進みます。'
+          : '空欄をタップで答えを表示（もう一度タップで隠す）。開いた空欄の 📌 で要復習にできます。'}
+      </p>
+
+      {p.segments.length > 0 && p.segments.some((s) => s.type !== 'text' || (s.value ?? '').trim()) && (
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 text-base leading-[2.3] text-slate-800 shadow-sm"><Rich v={p.segments} /></div>
       )}
-      {figures}
-      {p.questions.length > 0 && <div className="mt-4 space-y-3">{p.questions.map((q) => <Question key={q.id} p={p} q={q} />)}</div>}
-      {touched && <Extras p={p} ch={ch} />}
+      {p.figures.map((f, i) => <Figure key={i} f={f} page={p.page} />)}
+
+      {p.questions.length > 0 && (
+        <div className="mt-4 space-y-3">
+          {p.questions.map((q) => <Question key={q.id} p={p} ch={ch} q={q} ex={expl.byQ[q.id]} />)}
+        </div>
+      )}
+      {expl.rest.length > 0 && <div className="mt-4"><div className="mb-1 text-xs font-bold text-slate-500">この問題の解説</div><ExplainBox items={expl.rest} /></div>}
+
+      <DummyPanel p={p} ch={ch} />
       <ReviewFlags review={p.review} />
       <TagChips tags={p.tags} />
 
-      {mode === 'study' ? (
-        <Thumb>
-          {blanks.length > 0 && (
-            <>
-              <button type="button" onClick={hidePins} className={`${thumbBtn} bg-yellow-300 text-yellow-950`}>📌 要復習だけ隠す</button>
-              <button type="button" onClick={() => setAll(!allOpen)} className={`${thumbBtn} flex items-center gap-1.5 bg-white text-slate-800 ring-1 ring-slate-300`}>{allOpen ? <><EyeOff size={18} />すべて隠す</> : <><Eye size={18} />すべて開く</>}</button>
-            </>
-          )}
-          {!last && <button type="button" onClick={onNext} className={`${thumbBtn} flex items-center gap-1 bg-indigo-600 text-white`}>次の問題<ChevronRight size={18} /></button>}
-        </Thumb>
-      ) : (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white px-4 pt-3 shadow-[0_-4px_12px_rgba(0,0,0,0.08)]" style={{ paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom))' }}>
-          <div className="mx-auto max-w-lg">
-            {blanks.length === 0 || allFilled ? (
-              <div className="flex items-center gap-3">
-                <p className="flex-1 text-sm font-bold text-emerald-700">{blanks.length ? '✓ 空欄はすべて完了' : '下の設問に答えてください'}</p>
-                {!last && <button type="button" onClick={onNext} className={`${thumbBtn} bg-indigo-600 text-white`}>次の問題 ›</button>}
-              </div>
-            ) : !ab ? (
-              <p className="text-sm text-slate-600">空欄をタップしてください。</p>
-            ) : chips ? (
-              <>
-                <div className="mb-2 text-xs text-slate-500">空欄 {lab(ab.id) || '（無印）'} に入る語句は？</div>
-                <div className="grid grid-cols-2 gap-2">
-                  {chips.map((c) => {
-                    const bad = (tried[ab.id] ?? []).includes(c);
-                    return (
-                      <button key={c} type="button" disabled={bad} onClick={() => choose(ab, c)}
-                        className={`min-h-12 rounded-xl px-2 text-sm font-bold ${bad ? 'bg-rose-100 text-rose-700 line-through' : 'bg-indigo-600 text-white active:bg-indigo-700'}`}>
-                        {bad && '✕ '}{c}
-                      </button>
-                    );
-                  })}
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="mb-2 text-xs text-slate-500">空欄 {lab(ab.id) || '（無印）'}：頭の中で答えてから確認</div>
-                {!peek ? (
-                  <button type="button" onClick={() => setPeek(true)} className="h-12 w-full rounded-xl bg-indigo-600 font-bold text-white">答えを見る</button>
-                ) : (
-                  <div>
-                    <div className="mb-2 rounded-lg bg-indigo-50 p-2 text-center font-bold text-indigo-900">{ab.answer ?? '（解答なし）'}</div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <button type="button" onClick={() => fill(ab, true)} className="h-12 rounded-xl bg-emerald-600 font-bold text-white"><Check className="mr-1 inline" size={16} />合っていた</button>
-                      <button type="button" onClick={() => fill(ab, false)} className="h-12 rounded-xl bg-rose-600 font-bold text-white">✕ 違った</button>
-                    </div>
-                  </div>
-                )}
-              </>
-            )}
+      <div className="mt-6 flex items-center justify-between gap-3">
+        <button type="button" disabled={!hasPrev} onClick={onPrev} className="flex min-h-12 flex-1 items-center justify-center gap-1 rounded-2xl border border-slate-200 bg-white text-sm font-bold text-slate-600 active:bg-slate-50 disabled:opacity-30"><ChevronLeft className="h-4 w-4" />前の問題</button>
+        <button type="button" disabled={!hasNext} onClick={onNext} className={`flex min-h-12 flex-1 items-center justify-center gap-1 rounded-2xl text-sm font-bold active:scale-95 disabled:opacity-30 ${done ? 'bg-emerald-600 text-white' : 'bg-indigo-600 text-white'}`}>{done ? '✓ 次の問題へ' : '次の問題'}<ChevronRight className="h-4 w-4" /></button>
+      </div>
+
+      {/* 選択チップ：画面下のポップオーバー（本文の最後にこの分の余白を自動で入れる） */}
+      {mode === 'quiz' && ab && (
+        <BottomPanel>
+          <div className="mb-2.5 flex items-center justify-between">
+            <span className="flex items-center gap-1.5 text-sm font-extrabold text-indigo-600">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-indigo-500" />
+              空欄 [{lab(ab.id) || ab.hint || '無印'}] を選択
+            </span>
+            <button type="button" onClick={() => patch(() => ({ active: null }))} className="min-h-9 px-2 text-sm font-semibold text-slate-400 active:text-slate-600">閉じる</button>
           </div>
-        </div>
+          {chips ? (
+            <>
+              <div className="flex flex-wrap gap-2">
+                {chips.map((c) => (
+                  <button key={c} type="button" onClick={() => choose(ab, c)} className="min-h-11 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2.5 text-sm font-bold text-indigo-900 transition-all active:scale-95 active:bg-indigo-100">{c}</button>
+                ))}
+              </div>
+              <button type="button" onClick={() => peek(ab)} className="mt-2 min-h-10 text-xs text-slate-500 underline decoration-dotted">わからないので答えを見る（誤答には記録しません）</button>
+            </>
+          ) : (
+            <div>
+              {ab.hint && <p className="mb-2 text-xs font-bold text-slate-500">ヒント：{ab.hint}</p>}
+              <button type="button" onClick={() => setReveal((v) => !v)} aria-label={reveal ? '答えを隠す' : '答えを見る'}
+                className={`mb-2 min-h-12 w-full rounded-xl px-3 py-3 text-center text-lg font-bold transition-all ${reveal ? 'bg-indigo-50 text-indigo-800' : 'bg-rose-500/90 text-white/90'}`}>
+                {reveal ? (ab.answer ?? '（解答なし）') : 'タップして答えを見る'}
+              </button>
+              <div className="grid grid-cols-2 gap-2">
+                <button type="button" onClick={() => judge(ab, true)} className="min-h-12 rounded-xl border border-emerald-300 bg-emerald-50 text-sm font-bold text-emerald-800 active:scale-95">✓ 合っていた</button>
+                <button type="button" onClick={() => judge(ab, false)} className="min-h-12 rounded-xl border border-rose-300 bg-rose-50 text-sm font-bold text-rose-800 active:scale-95">✗ 違った</button>
+              </div>
+            </div>
+          )}
+        </BottomPanel>
       )}
     </RichCtx.Provider>
   );
 }
 
-export default function StageB({ list }) {
-  const [i, setI] = useState(0);
-  const [mode, setMode] = useState('study');
-  if (!list.length) return <Empty />;
-  const { item, ch } = list[i];
-  const go = (d) => setI((x) => Math.min(list.length - 1, Math.max(0, x + d)));
-  const seg = (m, text) => (
-    <button type="button" role="radio" aria-checked={mode === m} onClick={() => setMode(m)} className={`h-11 flex-1 rounded-lg text-sm font-bold ${mode === m ? 'bg-indigo-600 text-white' : 'text-slate-600'}`}>{mode === m && '✓ '}{text}</button>
-  );
+// ---------------------------------------------------------------------------
+export default function StageB({ list, activeId, setActiveId, shuffled, onShuffle, onUnshuffle }) {
+  const prog = useProgress();
+  const [mode, setMode] = useState('quiz'); // 'quiz'（演習）| 'sheet'（さらう）
+  const saved = useRef({});
+  if (!list.length) return <Empty message="STAGE B に表示できる問題がありません（要復習フィルタや絞り込みを確認してください）。" />;
+  const idx = Math.max(0, list.findIndex((e) => e.item.id === activeId));
+  const { item, ch } = list[idx];
+  const go = (d) => { setActiveId(list[idx + d]?.item.id); window.scrollTo?.({ top: 0, behavior: 'smooth' }); };
+  const pills = list.map((e) => ({
+    id: e.item.id,
+    label: `${bLabel(e.item)} ${e.item.title.slice(0, 9)}`,
+    done: isMastered('B', e.item, prog),
+    paper: e.item.figures.some((f) => f.type === 'unsupported'),
+  }));
   return (
-    <Shell title="STAGE B 問題演習" pos={i + 1} total={list.length} onPrev={() => go(-1)} onNext={() => go(1)}
-      sub={<div role="radiogroup" aria-label="モード" className="flex gap-1 rounded-xl bg-slate-200 p-1">{seg('study', 'さらうモード')}{seg('practice', '演習モード')}</div>}>
-      <ProblemB key={item.id} p={item} ch={ch} mode={mode} onNext={() => go(1)} last={i === list.length - 1} />
-    </Shell>
+    <div className="pb-8">
+      <Pills items={pills} activeId={item.id} onPick={(id) => { setActiveId(id); }} />
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <Seg label="モード" value={mode} set={setMode} items={[['quiz', '演習（選択）'], ['sheet', 'さらう（赤シート）', null, 'text-rose-600']]} />
+        <div className="flex gap-1.5">
+          <button type="button" onClick={onShuffle} className="flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 active:bg-slate-50"><Shuffle className="h-3.5 w-3.5" />シャッフル</button>
+          {shuffled && <button type="button" onClick={onUnshuffle} className="flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 active:bg-slate-50"><Undo2 className="h-3.5 w-3.5" />元の順</button>}
+        </div>
+      </div>
+      <ProblemB key={item.id} p={item} ch={ch} mode={mode} saved={saved.current[item.id]} onSave={(s) => { saved.current[item.id] = s; }}
+        onPrev={() => go(-1)} onNext={() => go(1)} hasPrev={idx > 0} hasNext={idx < list.length - 1} />
+    </div>
   );
 }
