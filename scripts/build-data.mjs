@@ -209,7 +209,8 @@ function checkChapter(ch) {
       }
     }
     for (const f of p.figures) {
-      if (!['matrix', 'pyramid', 'chain', 'unsupported'].includes(f.type)) err(p.id, `未対応の図の型: ${f.type}`);
+      if (!['matrix', 'pyramid', 'chain', 'unsupported', 'image'].includes(f.type)) err(p.id, `未対応の図の型: ${f.type}`);
+      if (f.type === 'image' && typeof f.src !== 'string') err(p.id, 'image 型の図には src が必要です');
       if (f.type !== 'matrix') continue;
       const width = f.headers?.length ?? f.rows?.[0]?.length;
       if (!f.rows?.every((r) => Array.isArray(r) && r.length === width)) err(p.id, 'matrix の列数が揃っていません');

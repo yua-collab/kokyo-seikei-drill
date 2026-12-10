@@ -147,10 +147,22 @@ function Unsupported({ f, page }) {
   );
 }
 
+// ---- SVGファイルで用意した図（GeminiがHTML/SVGで再現した複雑な図など） ----
+function ImageFig({ f }) {
+  const raw = String(f.src ?? '');
+  const src = /^(data:|https?:|\/)/.test(raw) ? raw : `${import.meta.env.BASE_URL}${raw.replace(/^\//, '')}`;
+  return (
+    <div className="overflow-x-auto">
+      <img src={src} alt={typeof f.title === 'string' ? f.title : '図'} className="mx-auto block w-full max-w-[920px] bg-white" />
+    </div>
+  );
+}
+
 export function Figure({ f, page }) {
   const body = f.type === 'matrix' ? <Matrix f={f} />
     : f.type === 'pyramid' ? <Pyramid f={f} />
     : f.type === 'chain' ? <Chain f={f} />
+    : f.type === 'image' ? <ImageFig f={f} />
     : <Unsupported f={f} page={page} />;
   return (
     <section className="my-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">

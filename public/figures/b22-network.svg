@@ -1,0 +1,211 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg
+  viewBox="0 0 880 545"
+  class="w-full h-auto block"
+  role="img"
+  aria-label="地球環境問題の要因の相関図"
+  xmlns="http://www.w3.org/2000/svg"
+>
+  <style>
+    text {
+      font-family: 'Noto Sans JP', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif;
+      user-select: none;
+    }
+  </style>
+  <defs>
+    <!-- 終点用の黒い塗りつぶし三角形矢頭 -->
+    <marker
+      id="arrow-end"
+      viewBox="0 0 10 10"
+      refX="8.5"
+      refY="5"
+      markerWidth="7"
+      markerHeight="7"
+      orient="auto"
+    >
+      <path d="M 0 1.2 L 9 5 L 0 8.8 Z" fill="#222222" />
+    </marker>
+
+    <!-- 始点用（双方向矢印）の黒い塗りつぶし三角形矢頭 -->
+    <marker
+      id="arrow-start"
+      viewBox="0 0 10 10"
+      refX="1.5"
+      refY="5"
+      markerWidth="7"
+      markerHeight="7"
+      orient="auto"
+    >
+      <path d="M 10 1.2 L 1 5 L 10 8.8 Z" fill="#222222" />
+    </marker>
+  </defs>
+
+  <!-- ヘッダー（タイトル・出典） -->
+  <text x="26" y="38" font-size="19" font-weight="700" fill="#111111">■地球環境問題の要因</text>
+  <text x="854" y="35" font-size="13" font-weight="400" fill="#111111" text-anchor="end">(『環境教育指導資料』による)</text>
+
+  <!-- 矢印レイヤー（すべて水平・垂直の直角折れ線破線） -->
+  <g
+    fill="none"
+    stroke="#222222"
+    stroke-width="1.6"
+    stroke-dasharray="4,3"
+    stroke-linejoin="miter"
+  >
+    <!-- 1. 「（ ⑤ ）」の下中央から3方向（化学物質の使用・高度な経済活動・海洋汚染） -->
+    <path d="M 450 48 V 66" />
+    <path d="M 450 66 H 170 V 87" marker-end="url(#arrow-end)" />
+    <path d="M 450 66 V 87" marker-end="url(#arrow-end)" />
+    <path d="M 450 66 H 660 V 84" marker-end="url(#arrow-end)" />
+
+    <!-- 2. 「高度な経済活動」から3方向（左：化学物質の使用、右：海洋汚染、下：化石燃料の使用） -->
+    <path d="M 386 102 H 235" marker-end="url(#arrow-end)" />
+    <path d="M 514 102 H 601" marker-end="url(#arrow-end)" />
+    <path d="M 450 116 V 157" marker-end="url(#arrow-end)" />
+
+    <!-- 3. 「化学物質の使用」／「（（ ① ））」から3方向 -->
+    <!-- 3a. （（ ① ））の下から真下にオゾン層の破壊へ -->
+    <path d="M 170 140 V 188" marker-end="url(#arrow-end)" />
+    <!-- 3b. 上記縦線の途中から右へ分岐→下に折れ→右へ折れて地球の温暖化（上段）へ -->
+    <path d="M 170 162 H 304 V 260 H 371" marker-end="url(#arrow-end)" />
+    <!-- 3c. 化学物質の使用の右寄り下から出て右へ水平に伸び、海洋汚染の真下で上へ -->
+    <path d="M 218 117 V 144 H 660 V 120" marker-end="url(#arrow-end)" />
+
+    <!-- 4. 「化石燃料の使用」／「（（ ② ）など）」から2方向 -->
+    <!-- 4a. 右へ水平に（（ ③ ）など）へ -->
+    <path d="M 514 173 H 596" marker-end="url(#arrow-end)" />
+    <!-- 4b. 真下に地球の温暖化へ -->
+    <path d="M 450 210 V 250" marker-end="url(#arrow-end)" />
+
+    <!-- 5. 「（（ ③ ）など）」から真下に酸性雨へ -->
+    <path d="M 660 188 V 250" marker-end="url(#arrow-end)" />
+
+    <!-- 6. 「オゾン層の破壊」から真下に野生生物種の減少へ -->
+    <path d="M 170 222 V 256" marker-end="url(#arrow-end)" />
+
+    <!-- 7. 「地球の温暖化」から真下に（ ④ ）化へ -->
+    <path d="M 450 284 V 324" marker-end="url(#arrow-end)" />
+
+    <!-- 8. 「森林破壊」から3方向 -->
+    <!-- 8a. 真上に野生生物種の減少へ -->
+    <path d="M 170 326 V 292" marker-end="url(#arrow-end)" />
+    <!-- 8b. 上記縦線の途中から右へ分岐→上に折れ→右へ折れて地球の温暖化（下段）へ -->
+    <path d="M 170 308 H 304 V 276 H 371" marker-end="url(#arrow-end)" />
+    <!-- 8c. 右側（上段）から（ ④ ）化への水平双方向矢印 -->
+    <path d="M 231 336 H 379" marker-start="url(#arrow-start)" marker-end="url(#arrow-end)" />
+
+    <!-- 9. 「(木材生産)」から真上に森林破壊へ -->
+    <path d="M 170 396 V 360" marker-end="url(#arrow-end)" />
+
+    <!-- 10. 「(過放牧・過耕作など)」から2方向 -->
+    <!-- 10a. 真上に（ ④ ）化へ -->
+    <path d="M 450 392 V 360" marker-end="url(#arrow-end)" />
+    <!-- 10b. 左上から左へ出て上に折れ、森林破壊の右側（下段）へ -->
+    <path d="M 364 396 H 304 V 350 H 231" marker-end="url(#arrow-end)" />
+
+    <!-- 11. 「貧困・対外債務」から3方向 -->
+    <!-- 11a. 真上に(木材生産)へ -->
+    <path d="M 170 462 V 422" marker-end="url(#arrow-end)" />
+    <!-- 11b. 右側から水平に（ ⑧ ）の急増へ -->
+    <path d="M 232 468 H 390" marker-end="url(#arrow-end)" />
+    <!-- 11c. 上記水平線の途中から上に分岐し、右へ折れて(過放牧・過耕作など)へ -->
+    <path d="M 312 468 V 408 H 362" marker-end="url(#arrow-end)" />
+
+    <!-- 12. 「（ ⑧ ）の急増」から3方向 -->
+    <!-- 12a. 真上に(過放牧・過耕作など)へ -->
+    <path d="M 450 446 V 418" marker-end="url(#arrow-end)" />
+    <!-- 12b. 左側（上寄り）から左へ出て上に折れ、(木材生産)の右へ -->
+    <path d="M 390 454 H 280 V 408 H 218" marker-end="url(#arrow-end)" />
+    <!-- 12c. 右側から水平に長く伸び、上で右折して（ ⑦ ）の公害問題（中央〜下段）へ -->
+    <path d="M 508 458 H 646 V 354 H 674" marker-end="url(#arrow-end)" />
+
+    <!-- 13. 「（ ⑥ ）」から3方向 -->
+    <!-- 13a. 右側から出て上に折れ、経済活動水準の上昇の下へ -->
+    <path d="M 648 506 H 736 V 459" marker-end="url(#arrow-end)" />
+    <!-- 13b. 左側から出て（ ⑧ ）の急増の真下で上に分岐 -->
+    <path d="M 540 506 H 450 V 474" marker-end="url(#arrow-end)" />
+    <!-- 13c. 左へそのまま進み、少し上に折れて貧困・対外債務の右側（下寄り）へ -->
+    <path d="M 450 506 H 340 V 482 H 232" marker-end="url(#arrow-end)" />
+
+    <!-- 14. 「経済活動水準の上昇」から真上に（ ⑦ ）の公害問題へ -->
+    <path d="M 736 410 V 374" marker-end="url(#arrow-end)" />
+
+    <!-- 15. 「（ ⑦ ）の公害問題」から2方向 -->
+    <!-- 15a. 左側（上段）から左へ出て上に折れ、酸性雨の下端中央へ -->
+    <path d="M 677 334 H 660 V 286" marker-end="url(#arrow-end)" />
+    <!-- 15b. 右側から出て右端を真っ直ぐ上がり、海洋汚染の右へ -->
+    <path d="M 795 346 H 835 V 102 H 719" marker-end="url(#arrow-end)" />
+  </g>
+
+  <!-- 濃いグレーのボックス（背景 #808080、角丸なし） -->
+  <g>
+    <!-- （ ⑤ ） -->
+    <rect x="395" y="16" width="110" height="32" fill="#808080" />
+    <text x="450" y="38" font-size="16" font-weight="500" fill="#111111" text-anchor="middle">（　⑤　）</text>
+
+    <!-- 海洋汚染 -->
+    <rect x="604" y="86" width="112" height="32" fill="#808080" />
+    <text x="660" y="108" font-size="16" font-weight="500" fill="#111111" text-anchor="middle">海洋汚染</text>
+
+    <!-- （ ⑥ ） -->
+    <rect x="540" y="490" width="108" height="32" fill="#808080" />
+    <text x="594" y="512" font-size="16" font-weight="500" fill="#111111" text-anchor="middle">（　⑥　）</text>
+  </g>
+
+  <!-- 中グレーのボックス（背景 #bdbdbd、角丸なし） -->
+  <g>
+    <!-- オゾン層の破壊 -->
+    <rect x="82" y="190" width="176" height="32" fill="#bdbdbd" />
+    <text x="170" y="212" font-size="16" font-weight="500" fill="#111111" text-anchor="middle">オゾン層の破壊</text>
+
+    <!-- 野生生物種の減少 -->
+    <rect x="82" y="258" width="176" height="32" fill="#bdbdbd" />
+    <text x="170" y="280" font-size="16" font-weight="500" fill="#111111" text-anchor="middle">野生生物種の減少</text>
+
+    <!-- 森林破壊 -->
+    <rect x="112" y="326" width="116" height="32" fill="#bdbdbd" />
+    <text x="170" y="348" font-size="16" font-weight="500" fill="#111111" text-anchor="middle">森林破壊</text>
+
+    <!-- 地球の温暖化 -->
+    <rect x="374" y="252" width="152" height="32" fill="#bdbdbd" />
+    <text x="450" y="274" font-size="16" font-weight="500" fill="#111111" text-anchor="middle">地球の温暖化</text>
+
+    <!-- （ ④ ）化 -->
+    <rect x="382" y="326" width="136" height="32" fill="#bdbdbd" />
+    <text x="450" y="348" font-size="16" font-weight="500" fill="#111111" text-anchor="middle">（　④　）化</text>
+
+    <!-- 酸性雨 -->
+    <rect x="614" y="252" width="92" height="32" fill="#bdbdbd" />
+    <text x="660" y="274" font-size="16" font-weight="500" fill="#111111" text-anchor="middle">酸性雨</text>
+
+    <!-- （ ⑦ ）の 公害問題 -->
+    <rect x="677" y="320" width="118" height="52" fill="#bdbdbd" />
+    <text x="736" y="341" font-size="15.5" font-weight="500" fill="#111111" text-anchor="middle">（　⑦　）の</text>
+    <text x="736" y="363" font-size="15.5" font-weight="500" fill="#111111" text-anchor="middle">公害問題</text>
+  </g>
+
+  <!-- 背景なしテキストノード -->
+  <g fill="#111111" font-size="15.5" font-weight="500" text-anchor="middle">
+    <!-- 第1列 -->
+    <text x="170" y="108">化学物質の使用</text>
+    <text x="170" y="132">（（　①　））</text>
+
+    <text x="170" y="414">(木材生産)</text>
+    <text x="170" y="481">貧困・対外債務</text>
+
+    <!-- 第2列 -->
+    <text x="450" y="108">高度な経済活動</text>
+
+    <text x="450" y="178">化石燃料の使用</text>
+    <text x="450" y="202">（（　②　）など）</text>
+
+    <text x="450" y="412">(過放牧・過耕作など)</text>
+    <text x="450" y="466">（　⑧　）の急増</text>
+
+    <!-- 第3列 -->
+    <text x="660" y="178">（（　③　）など）</text>
+
+    <text x="736" y="429">経済活動水準</text>
+    <text x="736" y="450">の上昇</text>
+  </g>
+</svg>
