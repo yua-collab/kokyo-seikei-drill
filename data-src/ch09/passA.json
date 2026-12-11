@@ -1,0 +1,536 @@
+{
+  "_meta": {
+    "counts": {
+      "1": 8,
+      "2": 13,
+      "3": 11
+    },
+    "hasMore": false,
+    "missing": [],
+    "next": null,
+    "notes": "送られてきたchapterIdはch08だったが既存のch08とかぶるため、ch09・order 9へ直して入れた。",
+    "pages": [
+      79
+    ],
+    "part": 1,
+    "pass": "A",
+    "range": "節1〜3（全32問）"
+  },
+  "chapterId": "ch09",
+  "order": 9,
+  "stageA": [
+    {
+      "answer": "契約",
+      "cat": "term",
+      "id": "ch09_A_1_01",
+      "no": 1,
+      "page": 79,
+      "question": "双方に権利と義務を生じる法律的行為を何というか。",
+      "section": 1,
+      "sectionTitle": "消費者問題と消費者保護",
+      "tags": [
+        "契約",
+        "消費者問題と消費者保護"
+      ],
+      "type": "term_card"
+    },
+    {
+      "alt": [
+        "クーリング・オフ制度"
+      ],
+      "answer": "クーリング・オフ",
+      "cat": "term",
+      "id": "ch09_A_1_02",
+      "no": 2,
+      "page": 79,
+      "question": "一定期間内であれば、自由に契約を解除できる制度を何というか。",
+      "section": 1,
+      "sectionTitle": "消費者問題と消費者保護",
+      "tags": [
+        "クーリング・オフ",
+        "契約",
+        "消費者問題と消費者保護"
+      ],
+      "type": "term_card"
+    },
+    {
+      "answer": "情報の非対称性",
+      "cat": "term",
+      "id": "ch09_A_1_03",
+      "no": 3,
+      "page": 79,
+      "question": "市場の失敗の一つで、商品知識に関する情報に格差があることを何というか。",
+      "section": 1,
+      "sectionTitle": "消費者問題と消費者保護",
+      "tags": [
+        "情報の非対称性",
+        "市場の失敗",
+        "消費者問題と消費者保護"
+      ],
+      "type": "term_card"
+    },
+    {
+      "answer": "デモンストレーション効果",
+      "cat": "term",
+      "id": "ch09_A_1_04",
+      "no": 4,
+      "page": 79,
+      "question": "周囲の消費水準や消費パターンに影響されることを何効果というか。",
+      "section": 1,
+      "sectionTitle": "消費者問題と消費者保護",
+      "tags": [
+        "デモンストレーション効果",
+        "消費者問題と消費者保護"
+      ],
+      "type": "term_card"
+    },
+    {
+      "alt": [
+        "PL法",
+        "製造物責任（PL）法"
+      ],
+      "answer": "製造物責任法",
+      "cat": "term",
+      "id": "ch09_A_1_05",
+      "no": 5,
+      "page": 79,
+      "question": "欠陥商品に対して企業の無過失責任を規定した法律とは何か。",
+      "section": 1,
+      "sectionTitle": "消費者問題と消費者保護",
+      "tags": [
+        "製造物責任法",
+        "PL法",
+        "無過失責任",
+        "消費者問題と消費者保護"
+      ],
+      "type": "term_card"
+    },
+    {
+      "answer": "消費者契約法",
+      "cat": "term",
+      "id": "ch09_A_1_06",
+      "no": 6,
+      "page": 79,
+      "question": "不当な契約内容に対して無効を主張できる法律とは何か。",
+      "section": 1,
+      "sectionTitle": "消費者問題と消費者保護",
+      "tags": [
+        "消費者契約法",
+        "消費者問題と消費者保護"
+      ],
+      "type": "term_card"
+    },
+    {
+      "answer": "消費者基本法",
+      "cat": "term",
+      "id": "ch09_A_1_07",
+      "no": 7,
+      "page": 79,
+      "question": "消費者保護基本法を改正し、消費者を権利の主体と規定した法律とは何か。",
+      "section": 1,
+      "sectionTitle": "消費者問題と消費者保護",
+      "tags": [
+        "消費者基本法",
+        "消費者保護基本法",
+        "消費者問題と消費者保護"
+      ],
+      "type": "term_card"
+    },
+    {
+      "answer": "消費者庁",
+      "cat": "term",
+      "id": "ch09_A_1_08",
+      "no": 8,
+      "page": 79,
+      "question": "2009年、消費者行政を統一的に推進するために設置された官庁は何か。",
+      "section": 1,
+      "sectionTitle": "消費者問題と消費者保護",
+      "tags": [
+        "消費者庁",
+        "消費者問題と消費者保護"
+      ],
+      "type": "term_card"
+    },
+    {
+      "answer": "ラッダイト運動",
+      "cat": "term",
+      "id": "ch09_A_2_01",
+      "no": 1,
+      "page": 79,
+      "question": "19世紀初めにイギリスで発生した、機械打ちこわし運動とは何か。",
+      "section": 2,
+      "sectionTitle": "労使関係と労働市場",
+      "tags": [
+        "ラッダイト運動",
+        "労使関係と労働市場"
+      ],
+      "type": "term_card"
+    },
+    {
+      "alt": [
+        "日本労働組合総連合会"
+      ],
+      "answer": "連合",
+      "cat": "term",
+      "id": "ch09_A_2_02",
+      "no": 2,
+      "page": 79,
+      "question": "1989年に結成された日本最大の労働組合の名称を答えよ。",
+      "section": 2,
+      "sectionTitle": "労使関係と労働市場",
+      "tags": [
+        "連合",
+        "日本労働組合総連合会",
+        "労使関係と労働市場"
+      ],
+      "type": "term_card"
+    },
+    {
+      "answer": "団体交渉権",
+      "cat": "term",
+      "id": "ch09_A_2_03",
+      "no": 3,
+      "page": 79,
+      "question": "労働三権のうち、団結権・団体行動権（争議権）ともう一つは何か。",
+      "section": 2,
+      "sectionTitle": "労使関係と労働市場",
+      "tags": [
+        "団体交渉権",
+        "労働三権",
+        "労使関係と労働市場"
+      ],
+      "type": "term_card"
+    },
+    {
+      "answer": "労働基本権",
+      "cat": "term",
+      "id": "ch09_A_2_04",
+      "no": 4,
+      "page": 79,
+      "question": "労働三権と勤労権を加えた権利は何というか。",
+      "section": 2,
+      "sectionTitle": "労使関係と労働市場",
+      "tags": [
+        "労働基本権",
+        "労働三権",
+        "労使関係と労働市場"
+      ],
+      "type": "term_card"
+    },
+    {
+      "answer": "不当労働行為",
+      "cat": "term",
+      "id": "ch09_A_2_05",
+      "no": 5,
+      "page": 79,
+      "question": "使用者が黄犬契約を結んだりする行為を何というか。",
+      "section": 2,
+      "sectionTitle": "労使関係と労働市場",
+      "tags": [
+        "不当労働行為",
+        "黄犬契約",
+        "労使関係と労働市場"
+      ],
+      "type": "term_card"
+    },
+    {
+      "answer": "斡旋、調停、仲裁",
+      "cat": "term",
+      "id": "ch09_A_2_06",
+      "no": 6,
+      "page": 79,
+      "question": "労働争議を解決する三つの手段を答えよ。",
+      "section": 2,
+      "sectionTitle": "労使関係と労働市場",
+      "tags": [
+        "斡旋",
+        "調停",
+        "仲裁",
+        "労使関係と労働市場"
+      ],
+      "type": "term_card"
+    },
+    {
+      "answer": "人事院",
+      "cat": "term",
+      "id": "ch09_A_2_07",
+      "no": 7,
+      "page": 79,
+      "question": "公務員の争議権剥奪の代償として設置された行政委員会の名称を答えよ。",
+      "section": 2,
+      "sectionTitle": "労使関係と労働市場",
+      "tags": [
+        "人事院",
+        "争議権",
+        "労使関係と労働市場"
+      ],
+      "type": "term_card"
+    },
+    {
+      "answer": "労働基準監督署",
+      "cat": "term",
+      "id": "ch09_A_2_08",
+      "no": 8,
+      "page": 79,
+      "question": "労働基準法の遵守を目的に主な市町村に置かれている行政機関は何か。",
+      "section": 2,
+      "sectionTitle": "労使関係と労働市場",
+      "tags": [
+        "労働基準監督署",
+        "労働基準法",
+        "労使関係と労働市場"
+      ],
+      "type": "term_card"
+    },
+    {
+      "answer": "企業別組合、終身雇用制、年功序列型賃金",
+      "cat": "term",
+      "id": "ch09_A_2_09",
+      "no": 9,
+      "page": 79,
+      "question": "日本の労使関係の特色を三つ答えよ。",
+      "section": 2,
+      "sectionTitle": "労使関係と労働市場",
+      "tags": [
+        "企業別組合",
+        "終身雇用制",
+        "年功序列型賃金",
+        "労使関係と労働市場"
+      ],
+      "type": "term_card"
+    },
+    {
+      "answer": "非正規雇用",
+      "cat": "term",
+      "id": "ch09_A_2_10",
+      "no": 10,
+      "page": 79,
+      "question": "契約社員、派遣社員、パートなど臨時的な雇用形態を何というか。",
+      "section": 2,
+      "sectionTitle": "労使関係と労働市場",
+      "tags": [
+        "非正規雇用",
+        "労使関係と労働市場"
+      ],
+      "type": "term_card"
+    },
+    {
+      "answer": "労働審判法",
+      "cat": "term",
+      "id": "ch09_A_2_11",
+      "no": 11,
+      "page": 79,
+      "question": "増加傾向にある労働者個人と企業との単純な紛争解決のための法律とは何か。",
+      "section": 2,
+      "sectionTitle": "労使関係と労働市場",
+      "tags": [
+        "労働審判法",
+        "労使関係と労働市場"
+      ],
+      "type": "term_card"
+    },
+    {
+      "answer": "過労死",
+      "cat": "term",
+      "id": "ch09_A_2_12",
+      "no": 12,
+      "page": 79,
+      "question": "長時間労働の結果として突然死にいたることを何というか。",
+      "section": 2,
+      "sectionTitle": "労使関係と労働市場",
+      "tags": [
+        "過労死",
+        "労使関係と労働市場"
+      ],
+      "type": "term_card"
+    },
+    {
+      "answer": "循環的失業",
+      "cat": "term",
+      "id": "ch09_A_2_13",
+      "no": 13,
+      "page": 79,
+      "question": "景気が悪化したことを理由として生じる失業を何というか。",
+      "section": 2,
+      "sectionTitle": "労使関係と労働市場",
+      "tags": [
+        "循環的失業",
+        "労使関係と労働市場"
+      ],
+      "type": "term_card"
+    },
+    {
+      "answer": "エリザベス救貧法",
+      "cat": "term",
+      "id": "ch09_A_3_01",
+      "no": 1,
+      "page": 79,
+      "question": "17世紀初めにイギリスで制定された、社会保障の先駆けとなる法律は何か。",
+      "section": 3,
+      "sectionTitle": "少子高齢社会と社会保障",
+      "tags": [
+        "エリザベス救貧法",
+        "少子高齢社会と社会保障"
+      ],
+      "type": "term_card"
+    },
+    {
+      "answer": "ビスマルク",
+      "cat": "person",
+      "id": "ch09_A_3_02",
+      "no": 2,
+      "page": 79,
+      "question": "世界最初の社会保険制度を確立したドイツの政治家は誰か。",
+      "section": 3,
+      "sectionTitle": "少子高齢社会と社会保障",
+      "tags": [
+        "ビスマルク",
+        "社会保険制度",
+        "少子高齢社会と社会保障"
+      ],
+      "type": "term_card"
+    },
+    {
+      "answer": "ベバリッジ報告",
+      "cat": "term",
+      "id": "ch09_A_3_03",
+      "no": 3,
+      "page": 79,
+      "question": "イギリスの総合的な社会保障制度実現の基礎となった報告書とは何か。",
+      "section": 3,
+      "sectionTitle": "少子高齢社会と社会保障",
+      "tags": [
+        "ベバリッジ報告",
+        "少子高齢社会と社会保障"
+      ],
+      "type": "term_card"
+    },
+    {
+      "answer": "1961年",
+      "cat": "other",
+      "id": "ch09_A_3_04",
+      "no": 4,
+      "page": 79,
+      "question": "日本で国民皆保険・皆年金が実現したのは何年か。",
+      "section": 3,
+      "sectionTitle": "少子高齢社会と社会保障",
+      "tags": [
+        "国民皆保険",
+        "国民皆年金",
+        "少子高齢社会と社会保障"
+      ],
+      "type": "term_card"
+    },
+    {
+      "answer": "基礎年金制度",
+      "cat": "term",
+      "id": "ch09_A_3_05",
+      "no": 5,
+      "page": 79,
+      "question": "1985年、国民年金に国民共通の制度として導入された制度は何か。",
+      "section": 3,
+      "sectionTitle": "少子高齢社会と社会保障",
+      "tags": [
+        "基礎年金制度",
+        "国民年金",
+        "少子高齢社会と社会保障"
+      ],
+      "type": "term_card"
+    },
+    {
+      "answer": "社会保険、公的扶助、社会福祉、公衆衛生",
+      "cat": "term",
+      "id": "ch09_A_3_06",
+      "no": 6,
+      "page": 79,
+      "question": "日本の社会保障制度の四本柱をすべて答えよ。",
+      "section": 3,
+      "sectionTitle": "少子高齢社会と社会保障",
+      "tags": [
+        "社会保険",
+        "公的扶助",
+        "社会福祉",
+        "公衆衛生"
+      ],
+      "type": "term_card"
+    },
+    {
+      "answer": "高齢社会",
+      "cat": "term",
+      "id": "ch09_A_3_07",
+      "no": 7,
+      "page": 79,
+      "question": "高齢化率が14%を超えた社会を何というか。",
+      "section": 3,
+      "sectionTitle": "少子高齢社会と社会保障",
+      "tags": [
+        "高齢社会",
+        "高齢化率",
+        "少子高齢社会と社会保障"
+      ],
+      "type": "term_card"
+    },
+    {
+      "answer": "セーフティネット",
+      "cat": "term",
+      "id": "ch09_A_3_08",
+      "no": 8,
+      "page": 79,
+      "question": "リスクを社会全体でわかちあうルールや制度を何というか。",
+      "section": 3,
+      "sectionTitle": "少子高齢社会と社会保障",
+      "tags": [
+        "セーフティネット",
+        "少子高齢社会と社会保障"
+      ],
+      "type": "term_card"
+    },
+    {
+      "answer": "賦課方式",
+      "cat": "term",
+      "id": "ch09_A_3_09",
+      "no": 9,
+      "page": 79,
+      "question": "年金給付を現役の労働者が払う保険料でまかなう方式を何というか。",
+      "section": 3,
+      "sectionTitle": "少子高齢社会と社会保障",
+      "tags": [
+        "賦課方式",
+        "少子高齢社会と社会保障"
+      ],
+      "type": "term_card"
+    },
+    {
+      "answer": "ノーマライゼーション",
+      "cat": "term",
+      "id": "ch09_A_3_10",
+      "no": 10,
+      "page": 79,
+      "question": "高齢者や障がい者が普通の人と同じように社会のなかで活動するという考え方を何というか。",
+      "section": 3,
+      "sectionTitle": "少子高齢社会と社会保障",
+      "tags": [
+        "ノーマライゼーション",
+        "少子高齢社会と社会保障"
+      ],
+      "type": "term_card"
+    },
+    {
+      "answer": "国民負担率",
+      "cat": "term",
+      "id": "ch09_A_3_11",
+      "no": 11,
+      "page": 79,
+      "question": "国民所得に対する租税負担と社会保障負担の割合の合計を何というか。",
+      "section": 3,
+      "sectionTitle": "少子高齢社会と社会保障",
+      "tags": [
+        "国民負担率",
+        "少子高齢社会と社会保障"
+      ],
+      "type": "term_card"
+    }
+  ],
+  "subject": "経済",
+  "title": "8 日本経済と福祉の向上(2)"
+}
