@@ -1,4 +1,4 @@
-import { isObj, lab, poolVals } from './util.js';
+import { isObj, lab, poolVals, shuffled } from './util.js';
 
 // 正規化済みJSON（scripts/build-data.mjs が出力）を読む
 export const chapters = Object.values(
@@ -131,14 +131,16 @@ export const refLabel = (id) => {
   if (!r) return id;
   return r.stage === 'A' ? aLabel(r.item) : r.stage === 'B' ? bLabel(r.item) : cLabel(r.item);
 };
-// ジャンプボタン用：「C-1-(1) 共通 21特例追試（現社）」のように出す
+// ジャンプボタン用：「第3章｜C-1-(1) 共通 21特例追試（現社）」のように出す。
+// B-16 や A-1-01 のような番号は章をまたいで重なるので、章の名前を先頭に付けて区別する
 export function refTitle(id) {
   const r = INDEX.get(id);
   if (!r) return id;
-  const { stage, item } = r;
-  if (stage === 'A') return `${aLabel(item)} ${item.answer ?? ''}`;
-  if (stage === 'B') return `${bLabel(item)} ${item.title}`;
-  return `${cLabel(item)} ${item.source?.label ?? ''}`.trim();
+  const { stage, item, ch } = r;
+  const body = stage === 'A' ? `${aLabel(item)} ${item.answer ?? ''}`
+    : stage === 'B' ? `${bLabel(item)} ${item.title}`
+    : `${cLabel(item)} ${item.source?.label ?? ''}`;
+  return `${chapterShort(ch)}｜${body.trim()}`;
 }
 
 // 章（節）ごとの色分け（STAGE A のカテゴリ表示）
@@ -165,11 +167,13 @@ export const isPinnedItem = (stage, item, prog) => unitsOf(stage, item).some((k)
 export const unitKeys = unitsOf;
 
 // 画面に出す問題リスト（開いた時点のIDで固定し、回答中に並びが変わらないようにする）
-export function buildLists(scope, onlyWeak, prog) {
+// scope.sample（数）があるときは、章をまたいでランダムにその数だけ選び、ランダムな順で出す
+export function buildLists(scope, prog) {
   const out = {};
   for (const s of STAGE_IDS) {
     let list = entries(s, scope, prog);
-    if (onlyWeak) list = list.filter((e) => isWeakItem(s, e.item, prog));
+    if (scope?.sample && scope.sample < list.length) list = shuffled(list).slice(0, scope.sample);
+    else if (scope?.sample) list = shuffled(list);
     out[s] = list.map((e) => e.item.id);
   }
   return out;
@@ -181,17 +185,61 @@ export const resolveList = (ids, order) => {
   return [...list].sort((a, b) => (pos.get(a.item.id) ?? 1e9) - (pos.get(b.item.id) ?? 1e9));
 };
 
-export function progressOf(chapterIds, prog) {
-  let total = 0, done = 0, weak = 0;
-  for (const s of STAGE_IDS) {
-    for (const { item } of entries(s, { chapterIds }, prog)) {
-      total++;
-      if (isMastered(s, item, prog)) done++;
-      if (isWeakItem(s, item, prog)) weak++;
-    }
+// ---------------------------------------------------------------------------
+// 進捗の数え方（画面ぜんぶで同じ定義）
+//   習得済み＝✓OK を付けた「単位」の数。単位は STAGE A＝用語1問、STAGE B＝小問（空欄・設問）1つ、
+//   STAGE C＝問題1問、ひっかけ対比＝設問1つ。分母は「いま見ている画面（ステージ・範囲）」の総数。
+//   記録そのもの（mark / wrong）は、ステップ2からの形のまま。
+// ---------------------------------------------------------------------------
+export const UNIT_NAME = { A: '用語', B: '小問', C: '問題', T: '設問' };
+export const stageTally = (stage, scope, prog) => tally(entries(stage, scope, prog), stage, prog);
+
+// ---- 分野（公共・政治・経済） ----
+// 章データの subject から自動で決める。subject が無い章は公共として扱う
+export const subjectOf = (ch) => ch?.subject ?? '公共';
+// ホームの切り替え（この順に並べる）。subjects が null なら全部
+export const SUBJECT_TOGGLES = [
+  { id: '政治', label: '政治', subjects: ['政治'] },
+  { id: '経済', label: '経済', subjects: ['経済'] },
+  { id: '公共', label: '公共', subjects: ['公共'] },
+  { id: '全部', label: '全部', subjects: null },
+];
+export const chaptersOfToggle = (id) => {
+  const t = SUBJECT_TOGGLES.find((x) => x.id === id) ?? SUBJECT_TOGGLES.at(-1);
+  return t.subjects ? chapters.filter((c) => t.subjects.includes(subjectOf(c))) : chapters;
+};
+
+// ---- 要復習（ピン留め・誤答）の一覧 ----
+// A・B・C は問題ごと、ひっかけ対比は設問ごと。記録のキーから逆引きするので、章が増えてもそのまま動く
+const ORDER = new Map();
+let seq = 0;
+for (const ch of chapters) for (const s of STAGE_IDS) for (const it of ch[STAGES[s].key]) ORDER.set(it.id, seq++);
+
+export function weakSummary(prog) {
+  const keys = new Set([...Object.keys(prog.wrong).filter((k) => prog.wrong[k]), ...Object.keys(prog.mark).filter((k) => prog.mark[k] === 'pin')]);
+  const byId = new Map();
+  const trapKeys = [];
+  for (const k of keys) {
+    if (k.startsWith('trap:')) { trapKeys.push(k); continue; }
+    const id = k.split('#')[0];
+    const r = INDEX.get(id);
+    if (!r) continue;
+    const e = byId.get(id) ?? { id, stage: r.stage, item: r.item, ch: r.ch, pin: 0, wrong: 0 };
+    if (prog.wrong[k]) e.wrong++; else e.pin++;
+    byId.set(id, e);
   }
-  return { total, done, weak };
+  const out = { A: [], B: [], C: [], T: [] };
+  for (const e of byId.values()) out[e.stage].push(e);
+  for (const s of STAGE_IDS) out[s].sort((a, b) => ORDER.get(a.id) - ORDER.get(b.id));
+  for (const k of trapKeys) {
+    const [setId, i] = k.slice(5).split('#');
+    const set = traps.find((t) => t.id === setId);
+    const prompt = set?.prompts[Number(i)];
+    if (prompt) out.T.push({ key: k, set, idx: Number(i), prompt, pinned: prog.mark[k] === 'pin', wrong: !!prog.wrong[k] });
+  }
+  return out;
 }
+export const weakCount = (prog) => { const w = weakSummary(prog); return w.A.length + w.B.length + w.C.length + w.T.length; };
 
 // ---- 知識シート（notes）の引き当て ----
 // 本文中の語句（空欄の答え・キーワード）に対応する知識シートのIDを返す
@@ -250,7 +298,8 @@ export function dummySource(d, p) {
     }
     for (const b of blanksOf(p)) {
       const pool = p.pools?.[b.pool];
-      if (pool && poolVals(pool).some((v) => v === t) && b.answer !== t) return lab(b.id) ? `空欄${lab(b.id)} ダミー` : '語群のダミー';
+      // 語群のダミーは、特定の空欄のものではない（その問題の語群に出ただけ）ので、空欄の番号は付けない
+      if (pool && poolVals(pool).some((v) => v === t) && b.answer !== t) return '語群のダミー';
     }
   }
   if (isC(d.forId)) return `${refLabel(d.forId)} の選択肢`;
@@ -282,3 +331,39 @@ export function trapsForNote(note) {
     t.items.some((it) => terms.some((x) => x && (x === norm(it) || x.includes(norm(it)) || norm(it).includes(x)))) ||
     new Set(t.prompts.flatMap((q) => q.relatedIds ?? []).filter((id) => rel.has(id))).size >= 2);
 }
+
+const trapPairKey = (t) => [...t.items].map(norm).sort().join('|');
+const trapPrompts = (t) => t.prompts.map((p, idx) => ({ ...p, setId: t.id, idx, key: `trap:${t.id}#${idx}` }));
+
+// 画面に出す対比のセットを作る。
+//   merge=false … 章ごとのセットをそのまま（章で絞ったとき）
+//   merge=true  … 同じペア（用語の組）が複数の章にあるときは1件にまとめ、設問は全部あわせて出す。
+//                 属する章は chs に全部入れる。同じ設問文は1つにする。データそのものは変えない。
+// 各設問の記録キーは、元のセルのまま（trap:セットID#番号）
+export function trapViews({ chapterIds, merge = false } = {}) {
+  const src = chapterIds ? traps.filter((t) => chapterIds.includes(t.ch.chapterId)) : traps;
+  if (!merge) return src.map((t) => ({ id: t.id, items: t.items, chs: [t.ch], origIds: [t.id], prompts: trapPrompts(t) }));
+  const m = new Map();
+  for (const t of src) {
+    const k = trapPairKey(t);
+    const v = m.get(k);
+    if (!v) { m.set(k, { id: t.id, items: t.items, chs: [t.ch], origIds: [t.id], prompts: trapPrompts(t) }); continue; }
+    v.origIds.push(t.id);
+    if (!v.chs.some((c) => c.chapterId === t.ch.chapterId)) v.chs.push(t.ch);
+    const have = new Set(v.prompts.map((p) => norm(p.q)));
+    for (const p of trapPrompts(t)) if (!have.has(norm(p.q))) v.prompts.push(p);
+  }
+  return [...m.values()];
+}
+export const trapCount = (views) => views.reduce((n, v) => n + v.prompts.length, 0);
+export const trapTally = (views, prog) => {
+  let total = 0, ok = 0;
+  for (const v of views) for (const p of v.prompts) { total++; if (prog.mark[p.key] === 'ok' && !prog.wrong[p.key]) ok++; }
+  return { total, ok };
+};
+
+// 章の名前：「第3章　日本国憲法と基本的人権」。タイトルの先頭の番号（「第2章」「2」など）は外して、章番号は chapterShort（order）にそろえる
+export const chapterName = (ch) => {
+  const rest = String(ch.title ?? '').replace(/^\s*(第\s*[0-9０-９一二三四五六七八九十]+\s*章|[0-9０-９]+)\s*/, '').trim();
+  return `${chapterShort(ch)} ${rest || ch.title}`;
+};

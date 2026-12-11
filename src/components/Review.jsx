@@ -1,0 +1,60 @@
+import { Pin, X } from 'lucide-react';
+import { useProgress } from '../lib/store.jsx';
+import { useNav } from '../lib/nav.js';
+import { STAGES, STAGE_IDS, aLabel, bLabel, cLabel, chapterShort, weakSummary } from '../lib/data.js';
+
+// 要復習の一覧：ピン留めした・まちがえた問題・用語・対比の設問を、ステージをまたいで並べる。
+// 行をタップするとその問題・用語へ飛ぶ。📌を外すと、その場で一覧から消える（誤答の記録は残る）
+const labelOf = (stage, item) =>
+  stage === 'A' ? `${aLabel(item)} ${item.answer ?? ''}` : stage === 'B' ? `${bLabel(item)} ${item.title ?? ''}` : `${cLabel(item)} ${item.source?.label ?? ''}`;
+const TONE = { A: 'bg-sky-500', B: 'bg-indigo-600', C: 'bg-rose-500', T: 'bg-slate-700' };
+
+function Row({ badge, ch, title, pin, wrong, onOpen, onUnpin }) {
+  return (
+    <li className="flex items-stretch gap-1.5">
+      <button type="button" onClick={onOpen} data-review-row className="flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-left active:bg-slate-50">
+        <span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-bold text-slate-600">{ch}</span>
+        <span className="min-w-0 flex-1 text-sm font-bold leading-snug text-slate-800">{title}</span>
+        <span className="flex shrink-0 gap-1 text-[11px] font-bold">
+          {pin > 0 && <span className="rounded-full bg-yellow-100 px-1.5 py-0.5 text-yellow-800">📌{pin > 1 ? pin : ''}</span>}
+          {wrong > 0 && <span className="rounded-full bg-rose-100 px-1.5 py-0.5 text-rose-700">✕{wrong > 1 ? wrong : ''}</span>}
+        </span>
+      </button>
+      {onUnpin && <button type="button" onClick={onUnpin} aria-label="要復習から外す" className="grid w-11 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-400 active:bg-slate-50"><X className="h-4 w-4" /></button>}
+    </li>
+  );
+}
+
+export default function Review() {
+  const prog = useProgress();
+  const { jump, openTrap } = useNav();
+  const w = weakSummary(prog);
+  const total = w.A.length + w.B.length + w.C.length + w.T.length;
+  const unpinItem = (e) => {
+    // その問題・用語のピンを外す（B は空欄・設問ごとのキーなので、ピンのキーを全部外す）
+    for (const k of Object.keys(prog.mark)) if (prog.mark[k] === 'pin' && (k === e.id || k.startsWith(`${e.id}#`))) prog.pin(k, false);
+  };
+  return (
+    <div className="pb-10">
+      <h2 className="mb-1 flex items-center gap-1.5 text-lg font-extrabold"><Pin className="h-5 w-5 text-amber-500" />要復習の一覧<span className="text-sm font-bold text-slate-400">（{total}件）</span></h2>
+      <p className="mb-4 text-xs text-slate-500">📌ピン留めした問題と、まちがえた問題です。タップするとその問題へ飛びます。</p>
+      {total === 0 && <p className="rounded-2xl bg-white p-8 text-center text-slate-500 ring-1 ring-slate-200" data-review-empty>要復習はありません。</p>}
+      {STAGE_IDS.map((s) => w[s].length > 0 && (
+        <section key={s} className="mb-5" data-review-stage={s}>
+          <h3 className="mb-1.5 flex items-center gap-2 text-sm font-extrabold"><span className={`rounded-md px-2 py-0.5 text-xs text-white ${TONE[s]}`}>STAGE {s}</span>{STAGES[s].name}<span className="text-xs font-bold text-slate-400">{w[s].length}件</span></h3>
+          <ul className="space-y-1.5">
+            {w[s].map((e) => <Row key={e.id} ch={chapterShort(e.ch)} title={labelOf(s, e.item)} pin={e.pin} wrong={e.wrong} onOpen={() => jump(e.id)} onUnpin={e.pin ? () => unpinItem(e) : null} />)}
+          </ul>
+        </section>
+      ))}
+      {w.T.length > 0 && (
+        <section className="mb-5" data-review-stage="T">
+          <h3 className="mb-1.5 flex items-center gap-2 text-sm font-extrabold"><span className={`rounded-md px-2 py-0.5 text-xs text-white ${TONE.T}`}>⚖ 対比</span>ひっかけ対比<span className="text-xs font-bold text-slate-400">{w.T.length}件</span></h3>
+          <ul className="space-y-1.5">
+            {w.T.map((e) => <Row key={e.key} ch={chapterShort(e.set.ch)} title={`${e.set.items.slice(0, 2).join('／')}：Q${e.idx + 1}`} pin={e.pinned ? 1 : 0} wrong={e.wrong ? 1 : 0} onOpen={() => openTrap(e.set.id)} onUnpin={e.pinned ? () => prog.pin(e.key, false) : null} />)}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}

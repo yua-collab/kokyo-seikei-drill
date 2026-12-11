@@ -1,7 +1,71 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Lightbulb, Pin } from 'lucide-react';
 import { useNav } from '../lib/nav.js';
+import { sentencesOf } from '../lib/segments.js';
 import { UnderlineQuotes } from './Quote.jsx';
+
+// ---- 文章を「。」のあとで1文ずつに分けて出す（解説・メモ・知識シート・問題文）----
+// 最初の1文は行の中（前に付く「問2」などと同じ行）、2文目からは新しい行で、文と文のあいだに少し余白を入れる。
+// 「」『』（）の中の「。」では分けない。表のセルや空欄の並びには使わない（本文の空欄は Rich が同じ規則で分ける）
+export function Prose({ text, className = '', gap = 'mt-1.5' }) {
+  const lines = useMemo(() => sentencesOf(text), [text]);
+  if (lines.length <= 1) return <span className={className}>{lines[0] ?? ''}</span>;
+  return (
+    <span className={className}>
+      {lines.map((x, i) => (i === 0 ? <span key={i}>{x}</span> : <span key={i} className={`block ${gap}`}>{x}</span>))}
+    </span>
+  );
+}
+
+// ---- 設問の番号：「問4 ii」は、「問4」と小問の印「ii」に分けて、本文とはっきり離す ----
+export const splitLabel = (label) => {
+  const m = /^(\S+)\s+(.+)$/.exec(String(label ?? '').trim());
+  return m ? { main: m[1], sub: m[2] } : { main: String(label ?? ''), sub: '' };
+};
+export function QLabel({ label, className = 'text-indigo-600' }) {
+  const { main, sub } = splitLabel(label);
+  return (
+    <span className={`mr-2 whitespace-nowrap ${className}`}>
+      {main}
+      {sub && <span className="ml-1 rounded-md bg-indigo-50 px-1.5 py-px align-baseline text-[0.8em] font-extrabold text-indigo-700">{sub}</span>}
+    </span>
+  );
+}
+
+// ---- タップとスクロールの区別 ----
+// スクロールを止めるために触れた指（直前に画面が動いていた）や、指が大きく動いたタップは、タップとして扱わない
+let lastScrollAt = 0;
+if (typeof window !== 'undefined') window.addEventListener('scroll', () => { lastScrollAt = performance.now(); }, { passive: true, capture: true });
+export function useTapGuard() {
+  const down = useRef(null);
+  return {
+    onPointerDown: (e) => { down.current = { x: e.clientX, y: e.clientY, afterScroll: performance.now() - lastScrollAt < 180 }; },
+    // click の中で呼ぶ。false のときは何もしない
+    ok: (e) => {
+      const d = down.current;
+      down.current = null;
+      if (!d) return true; // キーボードの Enter など
+      if (d.afterScroll) return false;
+      return Math.hypot((e.clientX ?? d.x) - d.x, (e.clientY ?? d.y) - d.y) < 12;
+    },
+  };
+}
+
+// ---- アプリ内の確認ダイアログ（ブラウザ標準の confirm は端末によって出ないことがあるため）----
+export function ConfirmDialog({ title, body, confirmLabel = 'OK', cancelLabel = 'キャンセル', danger = false, onConfirm, onCancel }) {
+  return (
+    <div className="fixed inset-0 z-[70] grid place-items-center bg-slate-900/50 px-6" role="alertdialog" aria-modal="true" aria-label={title}>
+      <div className="animate-fade-in w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl">
+        <h3 className="text-lg font-extrabold text-slate-900">{title}</h3>
+        {body && <p className="mt-2 text-sm leading-relaxed text-slate-600">{body}</p>}
+        <div className="mt-5 grid grid-cols-2 gap-2.5">
+          <button type="button" autoFocus onClick={onCancel} className="min-h-12 rounded-xl border border-slate-200 bg-white text-sm font-bold text-slate-700 active:bg-slate-50">{cancelLabel}</button>
+          <button type="button" onClick={onConfirm} className={`min-h-12 rounded-xl text-sm font-bold text-white active:scale-95 ${danger ? 'bg-rose-600' : 'bg-indigo-600'}`}>{confirmLabel}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 // ---- 見出し・空表示 ----
 export function Empty({ message = '該当する問題がありません。' }) {
@@ -29,39 +93,59 @@ export function Seg({ value, set, items, label }) {
   );
 }
 
-// ---- 問題切替ピル（横並び・スクロール） ----
+// ---- 問題切替ピル（横並び・スクロール）----
+// items: [{ id, label, sub?, done?, paper?, chapter?: { id, label } }]
+// 章が2つ以上にまたがるときは、章が変わるところに章の見出し（「第3章」）を入れる。
+// 選んだピルを見える位置へ寄せるときは、このバーの中だけを横に動かす（ページ全体は動かさない）
 export function Pills({ items, activeId, onPick }) {
   const ref = useRef(null);
   useLayoutEffect(() => {
-    const el = ref.current?.querySelector('[aria-current="true"]');
-    el?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
+    const box = ref.current;
+    const el = box?.querySelector('[aria-current="true"]');
+    if (!box || !el) return;
+    box.scrollLeft = Math.max(0, el.offsetLeft - (box.clientWidth - el.offsetWidth) / 2);
   }, [activeId]);
+  const multi = new Set(items.map((t) => t.chapter?.id).filter(Boolean)).size > 1;
+  let prev = null;
   return (
-    <div ref={ref} className="no-scrollbar -mx-4 mb-3 flex gap-1.5 overflow-x-auto px-4 pb-2">
-      {items.map((t) => (
-        <button key={t.id} type="button" onClick={() => onPick(t.id)} aria-current={activeId === t.id}
-          className={`flex shrink-0 items-center gap-1 rounded-full px-3 py-2 text-xs font-bold transition-all ${activeId === t.id ? 'bg-indigo-600 text-white shadow-sm' : 'border border-slate-200 bg-white text-slate-600 active:bg-slate-50'}`}>
-          {t.done && <span className={activeId === t.id ? 'text-emerald-300' : 'text-emerald-600'} aria-label="解き終わり">✓</span>}
-          {t.label}
-          {t.paper && <span title="図は紙のワーク参照" aria-label="図は紙のワーク参照">📄</span>}
-        </button>
-      ))}
+    <div ref={ref} className="no-scrollbar relative -mx-4 mb-3 flex items-center gap-1.5 overflow-x-auto px-4 pb-2">
+      {items.map((t) => {
+        const head = multi && t.chapter && t.chapter.id !== prev;
+        prev = t.chapter?.id ?? prev;
+        return (
+          <Fragment key={t.id}>
+            {head && <span data-chapter-divider={t.chapter.id} className="ml-1 shrink-0 rounded-md bg-slate-700 px-2 py-1.5 text-[11px] font-extrabold text-white first:ml-0">{t.chapter.label}</span>}
+            <button type="button" onClick={() => onPick(t.id)} aria-current={activeId === t.id}
+              className={`flex shrink-0 items-center gap-1 rounded-full px-3 py-2 text-xs font-bold transition-all ${activeId === t.id ? 'bg-indigo-600 text-white shadow-sm' : 'border border-slate-200 bg-white text-slate-600 active:bg-slate-50'}`}>
+              {t.done && <span className={activeId === t.id ? 'text-emerald-300' : 'text-emerald-600'} aria-label="解き終わり">✓</span>}
+              {t.label}
+              {t.sub && <span className={`max-w-[6.5em] truncate text-[10px] font-medium ${activeId === t.id ? 'text-indigo-200' : 'text-slate-400'}`}>{t.sub}</span>}
+              {t.paper && <span title="図は紙のワーク参照" aria-label="図は紙のワーク参照">📄</span>}
+            </button>
+          </Fragment>
+        );
+      })}
     </div>
   );
 }
 
 // ---- 💡（知識シートを開く）----
-export function NoteBtn({ ids, notes, size = 'sm' }) {
+// glow：答えを見たあとなどに、電球をちょっと動かして光の線を出す（1回だけ。数秒で止まる）
+const RAYS = [-72, -36, 0, 36, 72];
+export function NoteBtn({ ids, notes, size = 'sm', glow = false }) {
   const { openNote } = useNav();
   if (!ids?.length) return null;
   return (
     <>
       {ids.map((id) => (
-        <button key={id} type="button" aria-label={`${notes[id].title}の知識シートを開く`} title="知識を広げる"
-          onClick={(e) => { e.stopPropagation(); openNote(notes[id]); }}
-          className={`mx-0.5 inline-grid place-items-center rounded-full align-middle text-amber-500 transition-colors active:bg-amber-100 ${size === 'sm' ? 'h-8 w-8' : 'h-10 w-10'}`}>
-          <Lightbulb className={size === 'sm' ? 'h-4 w-4' : 'h-5 w-5'} />
-        </button>
+        <span key={id} className="relative mx-0.5 inline-grid align-middle">
+          <button type="button" aria-label={`${notes[id].title}の知識シートを開く`} title="知識を広げる"
+            onClick={(e) => { e.stopPropagation(); openNote(notes[id]); }}
+            className={`inline-grid place-items-center rounded-full text-amber-500 transition-colors active:bg-amber-100 ${glow ? 'bulb-glow' : ''} ${size === 'sm' ? 'h-8 w-8' : 'h-10 w-10'}`}>
+            <Lightbulb className={size === 'sm' ? 'h-4 w-4' : 'h-5 w-5'} />
+          </button>
+          {glow && RAYS.map((a) => <span key={a} aria-hidden className="bulb-ray" style={{ '--a': `${a}deg` }} />)}
+        </span>
       ))}
     </>
   );
@@ -136,7 +220,7 @@ export function ExplainBox({ items, footer }) {
         <div key={i} className={i ? 'mt-1.5' : ''}>
           <p className="flex gap-1.5">
             <span className="shrink-0">{e.kind === 'memo' ? '📝' : '💡'}</span>
-            <span className="whitespace-pre-line">{e.text}</span>
+            <Prose text={e.text} className="min-w-0" />
           </p>
           <UnderlineQuotes text={e.text} className="ml-6 mt-1.5" />
         </div>

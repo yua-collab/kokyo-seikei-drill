@@ -29,3 +29,12 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .animate-slide-up, .animate-fade-in, .animate-shake { animation: none; }
 }
+
+/* 💡 ボタンの「ここを開くと深掘りできるよ」演出。1回だけ数秒。動きを減らす設定では出さない */
+.bulb-glow { position: relative; animation: bulbHalo 2.4s ease-out 1; }
+.bulb-glow svg { animation: bulbWiggle 1.2s ease-in-out 2; transform-origin: 50% 80%; }
+.bulb-ray { position: absolute; left: 50%; top: 50%; width: 2px; height: 7px; margin: -3.5px 0 0 -1px; border-radius: 2px; background: #f59e0b; opacity: 0; pointer-events: none; transform: rotate(var(--a)) translateY(-18px); animation: bulbRay 1.6s ease-out 1; }
+@keyframes bulbWiggle { 0%,100% { transform: rotate(0); } 25% { transform: rotate(-14deg); } 75% { transform: rotate(14deg); } }
+@keyframes bulbHalo { 0% { box-shadow: 0 0 0 0 rgba(245,158,11,.55); } 70% { box-shadow: 0 0 0 14px rgba(245,158,11,0); } 100% { box-shadow: 0 0 0 0 rgba(245,158,11,0); } }
+@keyframes bulbRay { 0% { opacity: 0; transform: rotate(var(--a)) translateY(-14px); } 30% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateY(-24px); } }
+@media (prefers-reduced-motion: reduce) { .bulb-glow, .bulb-glow svg, .bulb-ray { animation: none !important; } .bulb-ray { display: none; } }

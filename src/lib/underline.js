@@ -7,6 +7,8 @@
 //   下線部（語句）→ keyword → 本文・表のセルの文字の中で、その語句が出てくる箇所（1か所に特定できるときだけ）
 // 特定できないとき・データに文言が無いときは、引用を作らず status:'missing' と理由を返す（推測しない）。
 
+import { trimBlankParens } from './segments.js';
+
 const nfkc = (s) => String(s ?? '').normalize('NFKC');
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isSeg = (o) => isObj(o) && ['text', 'blank', 'keyword'].includes(o.type);
@@ -28,7 +30,11 @@ const clean = (str) => str.replace(new RegExp(`${MS}[^|]*\\|([^${ME}]*)${ME}`, '
 export function plainOf(v) {
   if (v == null) return '';
   if (typeof v === 'string') return v;
-  if (Array.isArray(v)) return v.map(plainOf).join('');
+  if (Array.isArray(v)) {
+    // 「（」＋空欄＋「）」は、画面と同じく括弧を外してから文字にする
+    const segs = v.length && v.every(isSeg) ? trimBlankParens(v) : v;
+    return segs.map(plainOf).join('');
+  }
   if (isObj(v)) {
     if (v.type === 'blank') return blankText(v);
     if (v.type === 'text' || v.type === 'keyword') return String(v.value ?? v.content ?? '');
@@ -41,15 +47,45 @@ const walkAll = (v, fn) => {
   else if (isObj(v)) { fn(v); Object.entries(v).forEach(([k, x]) => { if (!SKIP_KEYS.has(k)) walkAll(x, fn); }); }
 };
 
-// 問題の中の keyword（本文・表のセルの中も含む）
+// segments の配列（本文・表のセル・図の中のものも）をすべて集める
+function segArrays(v, out = []) {
+  if (Array.isArray(v)) {
+    if (v.length && v.every(isSeg)) out.push(v);
+    else v.forEach((x) => segArrays(x, out));
+  } else if (isObj(v)) {
+    if (isSeg(v)) out.push([v]);
+    else Object.entries(v).forEach(([k, x]) => { if (!SKIP_KEYS.has(k)) segArrays(x, out); });
+  }
+  return out;
+}
+const segText = (s) => String(s.value ?? s.content ?? '');
+
+// 問題の中の「下線部になりうる文言」（本文・表のセルの中も含む）。
+//   印(mark)付きの keyword／空欄が続いているところは、1つの下線部としてつなげる
+//   （(a) の下線が空欄をまたいで何個かの keyword に分かれているデータでも、1文として引用できるように）。
+//   つなげたとき、空欄は答えを出さず「（⑤）」の形にする。
+//   印なしの keyword は、1つずつ別のものとして数える。
 export function keywordsOf(p) {
   const out = [];
-  walkAll([p?.segments, p?.figures], (o) => {
-    if (o.type === 'keyword') {
-      const text = String(o.value ?? o.content ?? '');
-      if (text) out.push({ mark: o.mark == null || o.mark === '' ? null : String(o.mark), text });
+  for (const arr of segArrays([p?.segments, p?.figures])) {
+    const segs = trimBlankParens(arr);
+    let run = null;
+    const close = () => { if (run) { out.push({ mark: run.mark, text: run.text.trim(), onlyBlank: !run.hasText }); run = null; } };
+    for (const s of segs) {
+      const mark = s.mark == null || s.mark === '' ? null : String(s.mark);
+      if (s.type === 'text') { close(); continue; }
+      if (mark == null) {
+        close();
+        if (s.type === 'keyword' && segText(s)) out.push({ mark: null, text: segText(s), onlyBlank: false });
+        continue;
+      }
+      if (run && run.mark !== mark) close();
+      run ??= { mark, text: '', hasText: false };
+      if (s.type === 'blank') run.text += `（${blankLabel(s.id) || '\u3000'}）`;
+      else { run.text += segText(s); run.hasText = true; }
     }
-  });
+    close();
+  }
   return out;
 }
 
@@ -107,7 +143,7 @@ function resolveRef(ref, p, kws, units) {
   }
   if (ref.kind === 'mark') {
     const t = nfkc(ref.token);
-    const hit = kws.filter((k) => k.mark != null && nfkc(k.mark) === t);
+    const hit = kws.filter((k) => k.mark != null && !k.onlyBlank && nfkc(k.mark) === t);
     const d = uniqBy(hit, (k) => k.text);
     if (d.length === 1) return { ...ref, status: 'ok', quote: whole(d[0].text) };
     if (d.length > 1) return miss(`印(${ref.token})のキーワードが複数あり、特定できません`);

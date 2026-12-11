@@ -1,87 +1,219 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { ProgressProvider, useProgress } from './lib/store.jsx';
 import { NavCtx } from './lib/nav.js';
-import { INDEX, buildLists, chapters, progressOf, resolveList, traps } from './lib/data.js';
+import {
+  FILTERS, INDEX, UNIT_NAME, buildLists, chapterName, chapters, isMastered, resolveList, tally,
+  traps, trapTally, trapViews, weakCount,
+} from './lib/data.js';
+import { loadPosition, savePosition } from './lib/position.js';
 import { shuffled } from './lib/util.js';
 import Header from './components/Header.jsx';
 import Home, { TagPage } from './components/Home.jsx';
+import Review from './components/Review.jsx';
 import Sheet from './components/Sheet.jsx';
 import StageA from './components/StageA.jsx';
 import StageB from './components/StageB.jsx';
 import StageC from './components/StageC.jsx';
 import Trap from './components/Trap.jsx';
 
+const toTop = () => window.scrollTo?.({ top: 0, behavior: 'auto' });
+const isWeakItem = (stage, item, prog) => {
+  const keys = stage === 'B' ? [] : [item.id];
+  if (stage === 'B') {
+    for (const k of new Set([...Object.keys(prog.mark), ...Object.keys(prog.wrong)])) if (k.startsWith(`${item.id}#`)) keys.push(k);
+  }
+  return keys.some((k) => prog.mark[k] === 'pin' || prog.wrong[k]);
+};
+
 function Main() {
   const prog = useProgress();
-  const allIds = useMemo(() => chapters.map((c) => c.chapterId), []);
-  // view: 'work'（STAGE A/B/C。最初は STAGE B）| 'home' | 'tag' | 'trap'
-  const [view, setView] = useState('work');
+  const initial = useMemo(() => loadPosition((id, s) => { const r = INDEX.get(id); return !!r && (!s || r.stage === s); }), []);
+  // view: 'home'（最初に開いたときはここ）| 'work'（STAGE A/B/C）| 'tag' | 'trap' | 'review'
+  const [view, setView] = useState('home');
   const [tag, setTag] = useState(null);
   const [trapId, setTrapId] = useState(traps[0]?.id);
-  const [stage, setStage] = useState('B');
+  const [tf, setTf] = useState({ subject: '全部', chapter: 'all' });
+  const [trapOrigin, setTrapOrigin] = useState(null);
+  const [stage, setStage] = useState(initial.stage);
   const [scope, setScope] = useState({});
-  const [onlyWeak, setOnlyWeak] = useState(false);
-  const [ids, setIds] = useState(() => buildLists({}, false, prog)); // 開いた時点のIDで固定
+  const [ids, setIds] = useState(() => buildLists({}, prog)); // 開いた時点のIDで固定
   const [order, setOrder] = useState({ A: null, B: null, C: null });
-  const [act, setAct] = useState({});
+  const [act, setAct] = useState(initial.act);
+  const [last, setLast] = useState(initial.last);
+  const [aChap, setAChap] = useState('all'); // STAGE A の章の絞り込み
+  const [focus, setFocus] = useState(null); // STAGE A：関連チップで飛んできた用語 { id, n }
+  const [toast, setToast] = useState(null);
   const [note, setNote] = useState(null);
 
-  const rebuild = (sc, weak) => { setScope(sc); setOnlyWeak(weak); setIds(buildLists(sc, weak, prog)); };
-  const lists = useMemo(() => ({
-    A: resolveList(ids.A, order.A), B: resolveList(ids.B, order.B), C: resolveList(ids.C, order.C),
-  }), [ids, order]);
+  const rebuild = (sc) => { setScope(sc); setIds(buildLists(sc, prog)); setOrder({ A: null, B: null, C: null }); setAChap('all'); };
+  const base = useMemo(() => ({ A: resolveList(ids.A, order.A), B: resolveList(ids.B, order.B), C: resolveList(ids.C, order.C) }), [ids, order]);
+  // 「要復習のみ」で入ったときは、STAGE A の一覧をピンの付け外しに合わせて即座に絞り直す
+  const listA = useMemo(() => (scope.filter === 'weak' ? base.A.filter((e) => isWeakItem('A', e.item, prog)) : base.A), [base.A, scope.filter, prog]);
+  const lists = useMemo(() => ({ ...base, A: listA }), [base, listA]);
 
   const nav = useMemo(() => ({
+    last,
     openNote: (n) => setNote(n),
     openTag: (t) => { setTag(t); setView('tag'); },
-    openTrap: (id) => { setNote(null); if (id) setTrapId(id); setView('trap'); },
+    openReview: () => { setNote(null); setView('review'); toTop(); },
+    openTrap: (id, opts) => {
+      const origin = opts?.note ? { kind: 'note', note: opts.note, view, stage, label: `「${opts.note.title}」の知識シートに戻る` }
+        : view === 'work' ? { kind: 'work', stage, label: `STAGE ${stage} の問題に戻る` }
+        : view === 'home' ? { kind: 'home', label: 'ホームに戻る' } : null;
+      setNote(null);
+      if (opts?.subject) setTf({ subject: opts.subject, chapter: 'all' });
+      if (id) setTrapId(id);
+      else if (opts?.subject) {
+        const sub = opts.subject;
+        const first = trapViews({ chapterIds: sub === '全部' ? undefined : chapters.filter((c) => (c.subject ?? '公共') === sub).map((c) => c.chapterId), merge: true })[0];
+        if (first) setTrapId(first.id);
+      }
+      setTrapOrigin(origin);
+      setView('trap');
+      toTop();
+    },
     goHome: () => setView('home'),
     back: () => setView('home'),
     go: (s) => {
-      if (s.name === 'stage') { rebuild(s.scope ?? {}, false); setStage(s.stage); setView('work'); }
+      if (s.name === 'stage') { rebuild(s.scope ?? {}); setStage(s.stage); setView('work'); toTop(); }
       else if (s.name === 'tag') { setTag(s.tag); setView('tag'); }
     },
     jump: (id) => {
       const r = INDEX.get(id);
       if (!r) return;
       setNote(null);
-      setScope({}); setOnlyWeak(false); setIds(buildLists({}, false, prog));
-      setOrder({ A: null, B: null, C: null });
+      rebuild({});
       setStage(r.stage); setAct((a) => ({ ...a, [r.stage]: id }));
+      if (r.stage === 'A') setFocus({ id, n: Date.now() });
       setView('work');
-      window.scrollTo?.({ top: 0 });
+      toTop();
+    },
+    // 「すぐ演習に戻る」：最後に開いた問題（ステージ問わず）へ。無ければ STAGE B の続きから
+    resume: (id, chapterIds) => {
+      if (id && INDEX.has(id)) nav.jump(id);
+      else { rebuild({ chapterIds }); setStage('B'); setView('work'); toTop(); }
     },
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [prog.reset]);
+  }), [prog.reset, view, stage, last]);
 
-  const { total, done, weak } = progressOf(allIds, prog);
-  const toggleWeak = () => { setView('work'); rebuild(scope, !onlyWeak); };
-  const shuffleStage = (s) => setOrder((o) => ({ ...o, [s]: shuffled(ids[s]) }));
-  const unshuffle = (s) => setOrder((o) => ({ ...o, [s]: null }));
-  const title = chapters.length === 1 ? chapters[0].title : 'すべての章';
-
+  // ---- いま見ている範囲 ----
   const list = lists[stage];
+  // 入ったとき、記憶している位置がこの一覧に無ければ「未完了の最初の問題」から始める（一度決めたら、解いても動かさない）
+  useLayoutEffect(() => {
+    if (view !== 'work' || !list.length) return;
+    if (list.some((e) => e.item.id === act[stage])) return;
+    const first = list.find((e) => !isMastered(stage, e.item, prog)) ?? list[0];
+    setAct((a) => ({ ...a, [stage]: first.item.id }));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, stage, ids, order]);
   const activeId = list.some((e) => e.item.id === act[stage]) ? act[stage] : list[0]?.item.id;
-  const common = { list, activeId, setActiveId: (id) => setAct((a) => ({ ...a, [stage]: id })), shuffled: !!order[stage], onShuffle: () => shuffleStage(stage), onUnshuffle: () => unshuffle(stage) };
 
-  if (view === 'home') return <NavCtx.Provider value={nav}><Home /><Sheet note={note} onClose={() => setNote(null)} /></NavCtx.Provider>;
-  if (view === 'tag') return <NavCtx.Provider value={nav}><TagPage tag={tag} /><Sheet note={note} onClose={() => setNote(null)} /></NavCtx.Provider>;
+  // 最後に開いた問題（ステージ問わず）を覚える。再読み込みしても、ここから続けられる
+  useEffect(() => { if (view === 'work' && activeId) setLast(activeId); }, [view, stage, activeId]);
+  useEffect(() => { savePosition({ stage, act, last }); }, [stage, act, last]);
+
+  const shuffleStage = (s) => {
+    const o = shuffled(ids[s]);
+    setOrder((x) => ({ ...x, [s]: o }));
+    setAct((a) => ({ ...a, [s]: o[0] }));
+    setToast({ text: `🔀 1／${lists[s].length}`, n: Date.now() });
+    toTop();
+  };
+  const unshuffle = (s) => {
+    setOrder((o) => ({ ...o, [s]: null }));
+    setAct((a) => ({ ...a, [s]: ids[s][0] }));
+    setToast({ text: `↩ 1／${lists[s].length}`, n: Date.now() });
+    toTop();
+  };
+  useEffect(() => {
+    if (!toast) return undefined;
+    const t = setTimeout(() => setToast(null), 1600);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  // ---- ヘッダー：範囲の名前・タグ・進捗 ----
+  const filterName = FILTERS.find((f) => f.id === scope.filter && f.id !== 'all')?.label;
+  const rangeName = (() => {
+    if (scope.tag) return filterName ?? '';
+    const parts = [];
+    const cid = stage === 'A' && aChap !== 'all' ? [aChap] : scope.chapterIds;
+    if (cid?.length === 1) parts.push(chapterName(chapters.find((c) => c.chapterId === cid[0])));
+    else if (scope.subject && scope.subject !== '全部') parts.push(`${scope.subject}をまとめて`);
+    else if (!cid) parts.push('すべての章');
+    else parts.push(`${cid.length}章をまとめて`);
+    if (filterName) parts.push(filterName);
+    if (scope.sample) parts.push(`ランダム${scope.sample}問`);
+    return parts.join('・');
+  })();
+  const clearTag = () => rebuild({ ...scope, tag: undefined });
+
+  const rangeEntries = resolveList(ids[stage], null).filter((e) => stage !== 'A' || aChap === 'all' || e.ch.chapterId === aChap);
+  let progress = null;
+  let headTitle = rangeName;
+  if (view === 'trap') {
+    const cids = tf.chapter !== 'all' ? [tf.chapter] : tf.subject === '全部' ? undefined : chapters.filter((c) => (c.subject ?? '公共') === tf.subject).map((c) => c.chapterId);
+    const t = trapTally(trapViews({ chapterIds: cids, merge: tf.chapter === 'all' }), prog);
+    progress = { prefix: 'ひっかけ対比', unit: UNIT_NAME.T, ...t };
+    headTitle = `ひっかけ対比・${tf.subject === '全部' ? 'すべての章' : tf.subject}${tf.chapter !== 'all' ? `・${chapterName(chapters.find((c) => c.chapterId === tf.chapter))}` : ''}`;
+  } else if (view === 'review') {
+    headTitle = '要復習の一覧';
+  } else {
+    progress = { prefix: `STAGE ${stage}`, unit: UNIT_NAME[stage], ...rangeTally(rangeEntries, stage, prog) };
+  }
+  const weakN = weakCount(prog);
+
+  const common = {
+    list, activeId, setActiveId: (id) => setAct((a) => ({ ...a, [stage]: id })),
+    shuffled: !!order[stage], onShuffle: () => shuffleStage(stage), onUnshuffle: () => unshuffle(stage),
+  };
+  const sheet = <Sheet note={note} onClose={() => setNote(null)} />;
+  const backFromTrap = () => {
+    const o = trapOrigin;
+    if (!o) { setView('home'); return; }
+    if (o.kind === 'note') { setStage(o.stage); setView(o.view); setNote(o.note); }
+    else if (o.kind === 'work') { setStage(o.stage); setView('work'); }
+    else setView('home');
+    toTop();
+  };
+
+  if (view === 'home') return <NavCtx.Provider value={nav}><Home />{sheet}{toastEl(toast)}</NavCtx.Provider>;
+  if (view === 'tag') return <NavCtx.Provider value={nav}><TagPage tag={tag} />{sheet}</NavCtx.Provider>;
 
   return (
     <NavCtx.Provider value={nav}>
       <div className="min-h-dvh">
-        <Header title={view === 'trap' ? 'ひっかけ対比' : title} stage={view === 'trap' ? null : stage} showTabs
-          onStage={(s) => { setStage(s); setView('work'); window.scrollTo?.({ top: 0 }); }}
-          onlyWeak={onlyWeak} onToggleWeak={toggleWeak} weak={weak} done={done} total={total} onHome={() => setView('home')} />
+        <Header title={headTitle} tag={view === 'work' ? scope.tag : null} onClearTag={clearTag}
+          stage={view === 'work' ? stage : null} showTabs
+          onStage={(s) => { setStage(s); setView('work'); toTop(); }}
+          onWeak={() => nav.openReview()} weakActive={view === 'review'} weak={weakN}
+          progress={view === 'review' ? null : progress} onHome={() => setView('home')} />
         <main className="mx-auto max-w-lg px-4 pb-24 pt-4">
-          {view === 'trap' && <Trap setId={trapId} onPick={setTrapId} />}
-          {view === 'work' && stage === 'A' && <StageA {...common} />}
+          {view === 'trap' && <Trap setId={trapId} onPick={setTrapId} tf={tf} setTf={setTf} origin={trapOrigin} onBack={backFromTrap} />}
+          {view === 'review' && <Review />}
+          {view === 'work' && stage === 'A' && <StageA {...common} chap={aChap} setChap={setAChap} focus={focus} consumeFocus={() => setFocus(null)} />}
           {view === 'work' && stage === 'B' && <StageB {...common} />}
           {view === 'work' && stage === 'C' && <StageC {...common} />}
         </main>
       </div>
-      <Sheet note={note} onClose={() => setNote(null)} />
+      {sheet}
+      {toastEl(toast)}
     </NavCtx.Provider>
+  );
+}
+
+// 範囲の進捗：✓OK の数／総数（A＝用語、B＝小問、C＝問題）。data.js の tally と同じ定義
+function rangeTally(entries, stage, prog) {
+  const t = tally(entries, stage, prog);
+  return { ok: t.ok, total: t.total };
+}
+
+// シャッフルなどの短い合図（長い文は出さない）
+function toastEl(t) {
+  if (!t) return null;
+  return (
+    <div key={t.n} role="status" data-toast className="animate-fade-in pointer-events-none fixed inset-x-0 top-24 z-[65] flex justify-center">
+      <span className="rounded-full bg-slate-900/85 px-4 py-2 text-sm font-extrabold text-white shadow-lg">{t.text}</span>
+    </div>
   );
 }
 

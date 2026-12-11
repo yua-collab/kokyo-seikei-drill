@@ -1,5 +1,5 @@
-import { Fragment, useState } from 'react';
-import { ArrowRight, Eye, Layers } from 'lucide-react';
+import { Fragment, useEffect, useState } from 'react';
+import { ArrowRight, Eye, Layers, Maximize2, X } from 'lucide-react';
 import { isObj } from '../lib/util.js';
 import { Rich } from './rich.jsx';
 
@@ -38,7 +38,7 @@ function Matrix({ f }) {
         <table className="min-w-full border-collapse text-[15px]">
           {f.headers && (
             <thead>
-              <tr>{f.headers.map((h, i) => <th key={i} className="border-b border-slate-200 bg-indigo-50 px-2.5 py-2 text-left text-sm font-bold text-indigo-900"><Rich v={h} /></th>)}</tr>
+              <tr>{f.headers.map((h, i) => <th key={i} className="border-b border-slate-200 bg-indigo-50 px-2.5 py-2 text-left text-sm font-bold text-indigo-900"><Rich v={h} trim /></th>)}</tr>
             </thead>
           )}
           <tbody>
@@ -52,8 +52,8 @@ function Matrix({ f }) {
                     return (
                       <td key={ci} className={`px-2.5 py-3 align-top leading-loose ${timeline && ci === 0 ? 'whitespace-nowrap border-l-4 border-indigo-300 bg-slate-50 font-bold' : ''}`}>
                         {masked ? (
-                          <span className={`inline-block select-none rounded-lg px-2 text-transparent ${ci === 0 ? 'bg-rose-500/90' : 'bg-slate-200'}`} aria-label="隠れています。タップで開く"><Rich v={c} /></span>
-                        ) : <Rich v={c} />}
+                          <span className={`inline-block select-none rounded-lg px-2 text-transparent ${ci === 0 ? 'bg-rose-500/90' : 'bg-slate-200'}`} aria-label="隠れています。タップで開く"><Rich v={c} trim /></span>
+                        ) : <Rich v={c} trim />}
                       </td>
                     );
                   })}
@@ -88,7 +88,7 @@ function Pyramid({ f }) {
             <div className="flex flex-1 justify-center">
               <div style={{ width: `${w}%` }}
                 className={`rounded-xl border px-3 py-2.5 text-center text-sm font-bold leading-loose ${blank ? 'border-indigo-200 bg-indigo-50/70 text-indigo-700' : 'border-slate-200 bg-slate-100 text-slate-700'}`}>
-                <Rich v={body} />
+                <Rich v={body} trim />
               </div>
             </div>
           </div>
@@ -108,7 +108,7 @@ function Branch({ b, idx }) {
   const nodes = b.nodes ?? [];
   return (
     <div className={`rounded-xl border p-3 ${TONES[idx % TONES.length]}`}>
-      {b.label != null && <div className="mb-2 text-sm font-bold text-slate-700"><Rich v={b.label} /></div>}
+      {b.label != null && <div className="mb-2 text-sm font-bold text-slate-700"><Rich v={b.label} trim /></div>}
       <div className="flex flex-wrap items-center gap-1.5 text-[15px]">
         {nodes.map((nd, i) => {
           if (isNote(nd)) {
@@ -123,7 +123,7 @@ function Branch({ b, idx }) {
           return (
             <Fragment key={i}>
               {i > 0 && !isNote(prev) && <ArrowRight className="h-3.5 w-3.5 text-slate-400" aria-hidden />}
-              <span className="rounded-lg border border-white/80 bg-white px-2.5 py-1.5 leading-loose shadow-sm"><Rich v={nd} /></span>
+              <span className="rounded-lg border border-white/80 bg-white px-2.5 py-1.5 leading-loose shadow-sm"><Rich v={nd} trim /></span>
             </Fragment>
           );
         })}
@@ -148,12 +148,44 @@ function Unsupported({ f, page }) {
 }
 
 // ---- SVGファイルで用意した図（GeminiがHTML/SVGで再現した複雑な図など） ----
+// 図をタップすると、画面いっぱいに拡大して表示する（もう一度タップで、さらに大きく／元の大きさ。閉じるで元の画面へ）。
+// 図そのものの表示は、そのまま
+function Lightbox({ src, alt, onClose }) {
+  const [zoom, setZoom] = useState(false);
+  useEffect(() => {
+    const h = (e) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-[60] flex flex-col bg-slate-900/95" role="dialog" aria-modal="true" aria-label={`${alt}（拡大）`}>
+      <div className="flex shrink-0 items-center justify-between gap-2 px-4 py-2.5 text-white">
+        <span className="min-w-0 truncate text-sm font-bold">{alt}</span>
+        <div className="flex shrink-0 items-center gap-2">
+          <button type="button" onClick={() => setZoom((z) => !z)} className="min-h-10 rounded-full bg-white/15 px-3 text-xs font-bold active:bg-white/25">{zoom ? '全体を見る' : 'さらに拡大'}</button>
+          <button type="button" onClick={onClose} aria-label="閉じる" className="grid h-10 w-10 place-items-center rounded-full bg-white/15 active:bg-white/25"><X className="h-5 w-5" /></button>
+        </div>
+      </div>
+      <div className="min-h-0 flex-1 overflow-auto bg-white" style={{ touchAction: 'pan-x pan-y pinch-zoom' }} onClick={() => setZoom((z) => !z)}>
+        <img src={src} alt={alt} data-lightbox-img className="block max-w-none bg-white" style={{ width: zoom ? '260%' : '100%', height: 'auto' }} />
+      </div>
+      <button type="button" onClick={onClose} className="shrink-0 bg-slate-800 py-3.5 text-sm font-bold text-white active:bg-slate-700" style={{ paddingBottom: 'calc(0.875rem + env(safe-area-inset-bottom))' }}>閉じて元の画面に戻る</button>
+    </div>
+  );
+}
+
 function ImageFig({ f }) {
+  const [open, setOpen] = useState(false);
   const raw = String(f.src ?? '');
   const src = /^(data:|https?:|\/)/.test(raw) ? raw : `${import.meta.env.BASE_URL}${raw.replace(/^\//, '')}`;
+  const alt = typeof f.title === 'string' ? f.title : '図';
   return (
-    <div className="overflow-x-auto">
-      <img src={src} alt={typeof f.title === 'string' ? f.title : '図'} className="mx-auto block w-full max-w-[920px] bg-white" />
+    <div>
+      <button type="button" onClick={() => setOpen(true)} aria-label={`${alt}：タップで拡大`} className="relative block w-full overflow-x-auto text-left">
+        <img src={src} alt={alt} className="mx-auto block w-full max-w-[920px] bg-white" />
+        <span className="pointer-events-none absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-slate-900/70 px-2.5 py-1 text-[11px] font-bold text-white"><Maximize2 className="h-3 w-3" />タップで拡大</span>
+      </button>
+      {open && <Lightbox src={src} alt={alt} onClose={() => setOpen(false)} />}
     </div>
   );
 }
@@ -166,7 +198,7 @@ export function Figure({ f, page }) {
     : <Unsupported f={f} page={page} />;
   return (
     <section className="my-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
-      {f.title && <h3 className="mb-2.5 flex items-center gap-1.5 text-sm font-bold text-slate-800"><Layers className="h-4 w-4 text-indigo-500" /><Rich v={f.title} /></h3>}
+      {f.title && <h3 className="mb-2.5 flex items-center gap-1.5 text-sm font-bold text-slate-800"><Layers className="h-4 w-4 text-indigo-500" /><Rich v={f.title} trim /></h3>}
       {body}
       {f.source && <p className="mt-2 text-xs text-slate-500">{f.source}</p>}
     </section>

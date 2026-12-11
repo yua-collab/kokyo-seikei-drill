@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, CreditCard, Eye, EyeOff, List, Lightbulb, Pin, Shuffle, Undo2 } from 'lucide-react';
 import { useProgress } from '../lib/store.jsx';
 import { useNav } from '../lib/nav.js';
-import { CAT_LABEL, CAT_STYLE, noteIdsForItem, sectionStyle } from '../lib/data.js';
-import { Empty, NoteBtn, PinBtn, ReviewFlags, Seg, TagChips } from './ui.jsx';
+import { CAT_LABEL, CAT_STYLE, chapterShort, noteIdsForItem, sectionStyle } from '../lib/data.js';
+import { Empty, NoteBtn, PinBtn, ReviewFlags, Seg, TagChips, useTapGuard } from './ui.jsx';
+
+const RAYS = [-72, -36, 0, 36, 72];
 
 const Cat = ({ item }) => (
   <>
@@ -14,55 +16,101 @@ const Cat = ({ item }) => (
 
 const answerText = (item) => item.answer ?? '（解答なし・紙面で確認）';
 
-export default function StageA({ list, shuffled, onShuffle, onUnshuffle }) {
+export default function StageA({ list, activeId, setActiveId, shuffled, onShuffle, onUnshuffle, chap, setChap, focus, consumeFocus }) {
   const prog = useProgress();
-  const { openNote } = useNav();
-  const [mode, setMode] = useState('list'); // 'list'（一覧さらう）| 'card'（1問1答カード）
+  const { goHome } = useNav();
+  const guard = useTapGuard();
+  const [mode, setMode] = useState('list'); // 'list'（一覧）| 'card'（1問1答カード）
   const [revealed, setRevealed] = useState(() => new Set());
-  const [idx, setIdx] = useState(0);
+  const [glowId, setGlowId] = useState(null); // 💡を光らせる用語（答えを見たとき）
   const [flipped, setFlipped] = useState(false);
-
-  useEffect(() => { setIdx(0); setFlipped(false); }, [mode, list]);
-  if (!list.length) return <Empty message="STAGE A に表示できる問題がありません（要復習フィルタや絞り込みを確認してください）。" />;
+  const [hideOk, setHideOk] = useState(false); // OKにした用語を表示から省く（記録は消さない）
+  const [finished, setFinished] = useState(false);
 
   const mastered = (id) => prog.mark[id] === 'ok' && !prog.wrong[id];
   const pinned = (id) => prog.mark[id] === 'pin';
-  const tapRow = (id) => {
-    if (!revealed.has(id)) setRevealed((s) => new Set(s).add(id));
-    else prog.master(id, !mastered(id)); // もう1タップで OK（習得済み）／もう一度で取り消し
+
+  // 章の絞り込み（データの章から自動で作る）
+  const chapterList = useMemo(() => {
+    const m = new Map();
+    for (const e of list) if (!m.has(e.ch.chapterId)) m.set(e.ch.chapterId, e.ch);
+    return [...m.values()];
+  }, [list]);
+  const inChap = useMemo(() => (chap === 'all' ? list : list.filter((e) => e.ch.chapterId === chap)), [list, chap]);
+  const okCount = inChap.filter((e) => mastered(e.item.id)).length;
+  const view = hideOk ? inChap.filter((e) => !mastered(e.item.id)) : inChap;
+  const idx = Math.max(0, view.findIndex((e) => e.item.id === activeId));
+
+  useEffect(() => { setFinished(false); setFlipped(false); }, [mode, chap, shuffled]);
+
+  // 関連チップなどで飛んできた用語：絞り込みを外して、その用語へ（一覧なら位置までスクロールして答えを開く）
+  useEffect(() => {
+    if (!focus) return undefined;
+    setChap('all'); setHideOk(false); setFinished(false);
+    setRevealed((s) => new Set(s).add(focus.id));
+    setGlowId(focus.id);
+    const t = setTimeout(() => {
+      document.getElementById(`a-row-${focus.id}`)?.scrollIntoView({ block: 'center', behavior: 'auto' });
+      consumeFocus?.();
+    }, 60);
+    return () => clearTimeout(t);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus?.n]);
+
+  if (!list.length) return <Empty message="STAGE A に表示できる問題がありません（絞り込みを確認してください）。" />;
+
+  const toggleReveal = (id) => {
+    setActiveId(id);
+    setRevealed((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else { n.add(id); setGlowId(id); } return n; });
   };
 
   return (
     <div className="pb-24">
+      {chapterList.length > 1 && (
+        <div className="no-scrollbar -mx-4 mb-3 flex gap-1.5 overflow-x-auto px-4 pb-1" role="radiogroup" aria-label="章で絞り込み">
+          {[{ id: 'all', label: '全部', n: list.length }, ...chapterList.map((c) => ({ id: c.chapterId, label: chapterShort(c), n: list.filter((e) => e.ch.chapterId === c.chapterId).length }))].map((c) => (
+            <button key={c.id} type="button" role="radio" aria-checked={chap === c.id} onClick={() => setChap(c.id)}
+              className={`min-h-10 shrink-0 rounded-full px-4 text-sm font-bold ${chap === c.id ? 'bg-indigo-600 text-white' : 'bg-white text-slate-700 ring-1 ring-slate-200'}`}>
+              {chap === c.id && '✓ '}{c.label}<span className={`ml-1 text-xs font-medium ${chap === c.id ? 'text-indigo-200' : 'text-slate-400'}`}>{c.n}</span>
+            </button>
+          ))}
+        </div>
+      )}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <Seg label="表示モード" value={mode} set={setMode} items={[
-          ['list', '一覧さらう', <List key="l" className="h-3.5 w-3.5" />],
+          ['list', '一覧', <List key="l" className="h-3.5 w-3.5" />],
           ['card', '1問1答カード', <CreditCard key="c" className="h-3.5 w-3.5" />],
         ]} />
-        <div className="flex gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <button type="button" onClick={() => setHideOk((v) => !v)} aria-pressed={hideOk} data-hide-ok
+            className={`flex min-h-9 items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold ${hideOk ? 'border-emerald-400 bg-emerald-50 text-emerald-700' : 'border-slate-200 bg-white text-slate-600 active:bg-slate-50'}`}><CheckCircle2 className="h-3.5 w-3.5" />OKを省く{okCount > 0 && `（${okCount}）`}</button>
           <button type="button" onClick={onShuffle} className="flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 active:bg-slate-50"><Shuffle className="h-3.5 w-3.5" />シャッフル</button>
           {shuffled && <button type="button" onClick={onUnshuffle} className="flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 active:bg-slate-50"><Undo2 className="h-3.5 w-3.5" />元の順</button>}
           {mode === 'list' && (
             <>
               <button type="button" onClick={() => setRevealed(new Set())} className="flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 active:bg-slate-50"><EyeOff className="h-3.5 w-3.5" />隠す</button>
-              <button type="button" onClick={() => setRevealed(new Set(list.map((e) => e.item.id)))} className="flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 active:bg-slate-50"><Eye className="h-3.5 w-3.5" />開く</button>
+              <button type="button" onClick={() => { setGlowId(null); setRevealed(new Set(view.map((e) => e.item.id))); }} className="flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 active:bg-slate-50"><Eye className="h-3.5 w-3.5" />開く</button>
             </>
           )}
         </div>
       </div>
 
-      {mode === 'list' ? (
+      {view.length === 0 ? (
+        <Done title="OKでない用語はもうありません" sub={`この範囲の${inChap.length}問は、すべてOKです。`}
+          actions={[['OKを省くをやめる', () => setHideOk(false)], ['ホームへ', goHome]]} />
+      ) : mode === 'list' ? (
         <div className="space-y-2.5">
-          <p className="px-1 text-xs text-slate-500">💡 1タップで答え表示 → もう1タップで「OK（習得済み）」　／　📌 で要復習</p>
-          {list.map(({ item, ch }, i) => {
+          <p className="px-1 text-xs text-slate-500">💡 行をタップで答え表示 → 「OKにする」ボタンで習得済み　／　📌 で要復習</p>
+          {view.map(({ item, ch }, i) => {
             const open = revealed.has(item.id);
             const ok = mastered(item.id);
             const pin = pinned(item.id);
             const nids = noteIdsForItem(item, ch);
             return (
-              <div key={item.id} role="button" tabIndex={0} onClick={() => tapRow(item.id)}
-                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tapRow(item.id); } }}
-                className={`cursor-pointer select-none rounded-2xl border p-4 transition-all ${ok ? 'border-emerald-200/70 bg-emerald-50/50 opacity-80' : pin ? 'border-amber-300 bg-amber-50/40 shadow-sm' : 'border-slate-200/80 bg-white shadow-sm'}`}>
+              <div key={item.id} id={`a-row-${item.id}`} data-term-row role="button" tabIndex={0} {...{ onPointerDown: guard.onPointerDown }}
+                onClick={(e) => { if (guard.ok(e)) toggleReveal(item.id); }}
+                onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggleReveal(item.id); } }}
+                className={`scroll-mt-40 cursor-pointer select-none rounded-2xl border p-4 transition-all ${ok ? 'border-emerald-200/70 bg-emerald-50/50 opacity-80' : pin ? 'border-amber-300 bg-amber-50/40 shadow-sm' : 'border-slate-200/80 bg-white shadow-sm'}`}>
                 <div className="mb-2 flex items-start justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <Cat item={item} />
@@ -70,7 +118,7 @@ export default function StageA({ list, shuffled, onShuffle, onUnshuffle }) {
                     {item.page != null && <span className="text-[10px] text-slate-400">p.{item.page}</span>}
                   </div>
                   <div className="flex shrink-0 items-center gap-1">
-                    <NoteBtn ids={nids} notes={ch.notes} />
+                    <NoteBtn ids={nids} notes={ch.notes} glow={open && glowId === item.id} />
                     <PinBtn on={pin} onClick={() => prog.pin(item.id, !pin)} label={pin ? '要復習を外す' : '要復習にピン留め'} small />
                   </div>
                 </div>
@@ -87,39 +135,84 @@ export default function StageA({ list, shuffled, onShuffle, onUnshuffle }) {
                   </div>
                   {ok && <span className="flex items-center gap-1 px-1 text-xs font-bold text-emerald-600"><CheckCircle2 className="h-4 w-4" />OK</span>}
                 </div>
-                {open && !ok && <p className="mt-2 animate-fade-in text-xs text-slate-500">もう1タップで「OK（習得済み）」にします</p>}
-                {open && <div onClick={(e) => e.stopPropagation()}><ReviewFlags review={item.review} /></div>}
+                {open && (
+                  <div className="mt-2 animate-fade-in" onClick={(e) => e.stopPropagation()}>
+                    <OkButton ok={ok} onClick={() => prog.master(item.id, !ok)} />
+                    <ReviewFlags review={item.review} />
+                  </div>
+                )}
               </div>
             );
           })}
         </div>
+      ) : finished ? (
+        <Done title="この範囲を終えました 🎉" sub={`OK ${okCount}／${inChap.length}問`}
+          actions={[['最初からもう一度', () => { setFinished(false); setActiveId(view[0].item.id); }], ['一覧で見る', () => { setFinished(false); setMode('list'); }], ['ホームへ', goHome]]} />
       ) : (
-        <Card list={list} idx={Math.min(idx, list.length - 1)} setIdx={setIdx} flipped={flipped} setFlipped={setFlipped} prog={prog} mastered={mastered} openNote={openNote} />
+        <Card view={view} idx={idx} setActiveId={setActiveId} flipped={flipped} setFlipped={setFlipped} prog={prog} mastered={mastered} guard={guard} onFinish={() => setFinished(true)} />
       )}
     </div>
   );
 }
 
-function Card({ list, idx, setIdx, flipped, setFlipped, prog, mastered, openNote }) {
-  const { item, ch } = list[idx];
+function OkButton({ ok, onClick }) {
+  const guard = useTapGuard();
+  return (
+    <button type="button" data-ok-btn onPointerDown={guard.onPointerDown} onClick={(e) => { e.stopPropagation(); if (guard.ok(e)) onClick(); }}
+      className={`min-h-11 w-full rounded-xl text-sm font-bold active:scale-[0.98] ${ok ? 'border border-emerald-300 bg-white text-emerald-700' : 'bg-emerald-600 text-white shadow-sm'}`}>
+      {ok ? '✓ OK を取り消す' : '✓ OK（習得済み）にする'}
+    </button>
+  );
+}
+
+function Done({ title, sub, actions }) {
+  return (
+    <div className="animate-fade-in rounded-3xl border-2 border-emerald-200 bg-emerald-50 px-6 py-10 text-center" data-done>
+      <p className="text-xl font-extrabold text-emerald-800">{title}</p>
+      <p className="mt-1 text-sm text-emerald-700">{sub}</p>
+      <div className="mt-5 flex flex-col gap-2">
+        {actions.map(([label, fn], i) => (
+          <button key={label} type="button" onClick={fn} className={`min-h-12 rounded-xl text-sm font-bold active:scale-95 ${i === 0 ? 'bg-emerald-600 text-white' : 'border border-emerald-300 bg-white text-emerald-700'}`}>{label}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Card({ view, idx, setActiveId, flipped, setFlipped, prog, mastered, guard, onFinish }) {
+  const { openNote } = useNav();
+  const { item, ch } = view[idx];
   const nids = noteIdsForItem(item, ch);
-  const next = () => { setFlipped(false); setIdx((i) => (i + 1) % list.length); };
+  const isLast = idx === view.length - 1;
+  // 次の用語は「押す前の一覧」で決める（OKを省く表示のとき、押した用語が一覧から消えても位置がずれない）
+  const next = () => {
+    setFlipped(false);
+    if (isLast) onFinish(); else setActiveId(view[idx + 1].item.id);
+  };
+  const pin = prog.mark[item.id] === 'pin';
   return (
     <div className="mt-2 space-y-4">
       <div className="flex items-center justify-between px-1 text-xs font-bold text-slate-400">
         <span className="flex items-center gap-1.5"><Cat item={item} /></span>
-        <span>{idx + 1} / {list.length}</span>
+        <span data-card-pos>{idx + 1} / {view.length}</span>
       </div>
 
-      <div role="button" tabIndex={0} onClick={() => setFlipped(!flipped)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setFlipped(!flipped); } }}
+      <div role="button" tabIndex={0} data-card onPointerDown={guard.onPointerDown} onClick={(e) => { if (guard.ok(e)) setFlipped(!flipped); }}
+        onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setFlipped(!flipped); } }}
         className="flex min-h-[280px] cursor-pointer flex-col justify-between rounded-3xl border-2 border-indigo-100 bg-white p-6 shadow-lg transition-all active:scale-[0.99]">
         <div className="flex items-center justify-between">
           <span className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-bold text-indigo-500">{flipped ? 'ANSWER' : 'QUESTION'}</span>
-          {nids.length > 0 && (
-            <button type="button" onClick={(e) => { e.stopPropagation(); openNote(ch.notes[nids[0]]); }} className="flex min-h-9 items-center gap-1 rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-700">
-              <Lightbulb className="h-3.5 w-3.5" />深掘り
-            </button>
-          )}
+          <div className="flex items-center gap-1.5">
+            {nids.length > 0 && (
+              <span className="relative inline-grid">
+                <button type="button" onClick={(e) => { e.stopPropagation(); openNote(ch.notes[nids[0]]); }} className={`flex min-h-9 items-center gap-1 rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-700 ${flipped ? 'bulb-glow' : ''}`}>
+                  <Lightbulb className="h-3.5 w-3.5" />深掘り
+                </button>
+                {flipped && RAYS.map((a) => <span key={a} aria-hidden className="bulb-ray" style={{ '--a': `${a}deg` }} />)}
+              </span>
+            )}
+            <PinBtn small on={pin} onClick={() => prog.pin(item.id, !pin)} label={pin ? '要復習を外す' : '要復習にピン留め'} />
+          </div>
         </div>
         <div className="my-6 text-center">
           <p className="mb-4 text-lg font-bold leading-relaxed text-slate-800">{item.question}</p>
@@ -131,7 +224,7 @@ function Card({ list, idx, setIdx, flipped, setFlipped, prog, mastered, openNote
           ) : <p className="mt-6 text-sm font-semibold text-slate-400">タップして答えを表示</p>}
         </div>
         <div className="flex items-center justify-between text-[11px] text-slate-400">
-          <span>{mastered(item.id) ? '✅ 習得済み' : prog.mark[item.id] === 'pin' ? '📌 要復習' : '未習得'}</span>
+          <span>{mastered(item.id) ? '✅ 習得済み' : pin ? '📌 要復習' : '未習得'}</span>
           {item.page != null && <span>p.{item.page}</span>}
         </div>
       </div>
@@ -139,8 +232,8 @@ function Card({ list, idx, setIdx, flipped, setFlipped, prog, mastered, openNote
       <div className="grid grid-cols-2 gap-3">
         <button type="button" onClick={() => { prog.pin(item.id, true); next(); }}
           className="flex items-center justify-center gap-1.5 rounded-2xl border border-amber-200 bg-amber-50 py-4 text-sm font-bold text-amber-700 transition-all active:scale-95"><Pin className="h-4 w-4" />要復習にして次へ</button>
-        <button type="button" onClick={() => { prog.master(item.id, true); next(); }}
-          className="flex items-center justify-center gap-1.5 rounded-2xl bg-emerald-600 py-4 text-sm font-bold text-white shadow-md shadow-emerald-200 transition-all active:scale-95"><CheckCircle2 className="h-4 w-4" />OK！次へ</button>
+        <button type="button" disabled={!flipped} data-card-ok onClick={() => { prog.master(item.id, true); next(); }}
+          className="flex items-center justify-center gap-1.5 rounded-2xl bg-emerald-600 py-4 text-sm font-bold text-white shadow-md shadow-emerald-200 transition-all active:scale-95 disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none disabled:active:scale-100"><CheckCircle2 className="h-4 w-4" />{flipped ? 'OK！次へ' : '答えを見てからOK'}</button>
       </div>
       <ReviewFlags review={item.review} />
       <TagChips tags={item.tags} />

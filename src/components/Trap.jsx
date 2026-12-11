@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
-import { ChevronRight, Scale } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ChevronLeft, ChevronRight, Scale } from 'lucide-react';
 import { useProgress } from '../lib/store.jsx';
 import { useNav } from '../lib/nav.js';
-import { INDEX, cLabel, chapterShort, refTitle, traps } from '../lib/data.js';
-import { Pills, PinBtn } from './ui.jsx';
+import { INDEX, chapters, chapterName, chapterShort, cLabel, refTitle, subjectOf, trapViews } from '../lib/data.js';
+import { Pills, PinBtn, Prose } from './ui.jsx';
 
 // ひっかけ対比：2〜4つの用語・考え方を並べ、設問ごとに「どちらの話か」をタップで確かめる
 const TONE = [
@@ -16,7 +16,7 @@ const TONE = [
 function Prompt({ t, p, i, tone, onSolved, solved }) {
   const prog = useProgress();
   const { jump } = useNav();
-  const k = `trap:${t.id}#${i}`;
+  const k = p.key;
   const [bad, setBad] = useState([]);
   const [shake, setShake] = useState(null);
   const [tries, setTries] = useState(0);
@@ -29,7 +29,7 @@ function Prompt({ t, p, i, tone, onSolved, solved }) {
   return (
     <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
       <div className="mb-3 flex items-start justify-between gap-2">
-        <p className="text-base font-bold leading-relaxed text-slate-800"><span className="mr-1 text-indigo-600">Q{i + 1}</span>{p.q}</p>
+        <p className="text-base font-bold leading-relaxed text-slate-800"><span className="mr-1 text-indigo-600">Q{i + 1}</span><Prose text={p.q} /></p>
         <PinBtn small on={pinned} onClick={() => prog.pin(k, !pinned)} />
       </div>
       <div className="flex flex-wrap gap-2">
@@ -48,7 +48,7 @@ function Prompt({ t, p, i, tone, onSolved, solved }) {
       {solved && (
         <div className="animate-fade-in mt-3 space-y-2">
           <p className="text-sm font-bold text-emerald-700">⭕ 正解：{p.answer}</p>
-          <div className="rounded-xl border border-rose-200/80 bg-rose-50 p-3 text-sm leading-relaxed text-rose-900"><span className="mr-1 font-bold">共テひっかけ注意：</span>{p.why}</div>
+          <div className="rounded-xl border border-rose-200/80 bg-rose-50 p-3 text-sm leading-relaxed text-rose-900"><span className="mr-1 font-bold">共テひっかけ注意：</span><Prose text={p.why} /></div>
           <div className="flex flex-wrap gap-1.5">
             {(p.examTags ?? []).map((x) => <span key={x} className="rounded-full bg-rose-100 px-2 py-1 text-[11px] font-bold text-rose-700">🔥 {x}</span>)}
             {(p.relatedIds ?? []).filter((id) => INDEX.has(id)).map((id) => (
@@ -63,71 +63,99 @@ function Prompt({ t, p, i, tone, onSolved, solved }) {
   );
 }
 
-export default function Trap({ setId, onPick }) {
-  // 章の絞り込み：'all' か chapterId。対比を持つ章を、章の並び順にデータから自動で出す
-  const [filter, setFilter] = useState('all');
-  const chapterList = useMemo(() => {
-    const m = new Map();
-    for (const t of traps) {
-      const r = m.get(t.ch.chapterId) ?? { ch: t.ch, n: 0 };
-      r.n++;
-      m.set(t.ch.chapterId, r);
-    }
-    return [...m.values()].sort((a, b) => a.ch.order - b.ch.order);
+const SUBJECT_ORDER = ['公共', '政治', '経済'];
+
+// ひっかけ対比：分野 → 章 の2段で絞り込む。
+//   「全部」の章では、複数の章に同じペアがあるときは1件にまとめて（属する章をバッジで併記）、重複して並べない。
+//   章を選んだときは、その章のセットをそのまま出す。数えているもの：セット＝用語の組、設問＝その中の問い
+export default function Trap({ setId, onPick, tf, setTf, origin, onBack }) {
+  const subjects = useMemo(() => {
+    const present = new Set(chapters.filter((c) => (c.trapSets ?? []).length).map(subjectOf));
+    return SUBJECT_ORDER.filter((x) => present.has(x));
   }, []);
-  const target = traps.find((x) => x.id === setId) ?? traps[0];
-  // 知識シートなどから、いまの絞り込みに入っていない章の対比へ飛んできたら、絞り込みを「全部」に戻す
-  const outOfFilter = !!target && filter !== 'all' && target.ch.chapterId !== filter;
-  useEffect(() => { if (outOfFilter) setFilter('all'); }, [outOfFilter]);
-  const shown = filter === 'all' || outOfFilter ? traps : traps.filter((x) => x.ch.chapterId === filter);
-  const t = shown.find((x) => x.id === setId) ?? shown[0];
-  // 解いた設問は、セットを切り替えても残す（この画面を開いている間）
-  const [solvedMap, setSolvedMap] = useState({});
+  const chapterList = useMemo(
+    () => chapters.filter((c) => (c.trapSets ?? []).length && (tf.subject === '全部' || subjectOf(c) === tf.subject)).sort((a, b) => a.order - b.order),
+    [tf.subject]);
+  const chapterIds = tf.chapter !== 'all' ? [tf.chapter] : tf.subject === '全部' ? undefined : chapterList.map((c) => c.chapterId);
+  const views = useMemo(() => trapViews({ chapterIds, merge: tf.chapter === 'all' }), [tf.subject, tf.chapter]);
+  const target = views.find((v) => v.origIds.includes(setId));
+  // 知識シートなどから、いまの絞り込みに入っていないセットへ飛んできたら、絞り込みを「全部」に戻す
+  const outOfFilter = !target && !!trapViews({ merge: false }).find((v) => v.id === setId);
+  useEffect(() => { if (outOfFilter) setTf({ subject: '全部', chapter: 'all' }); }, [outOfFilter]);
+  const t = target ?? views[0];
+  const [solvedMap, setSolvedMap] = useState({}); // 解いた設問は、セットを切り替えても残す（この画面を開いている間）
   if (!t) return <p className="py-16 text-center text-slate-500">ひっかけ対比のデータがありません。</p>;
-  const solved = solvedMap[t.id] ?? {};
-  const mark = (i) => setSolvedMap((m) => ({ ...m, [t.id]: { ...(m[t.id] ?? {}), [i]: true } }));
-  const multi = chapterList.length > 1;
-  const pills = shown.map((x) => ({ id: x.id, label: `${multi && filter === 'all' ? `${chapterShort(x.ch)} ` : ''}${x.items.slice(0, 2).join('／')}`, done: x.prompts.every((_, i) => solvedMap[x.id]?.[i]) }));
-  const pickFilter = (f) => {
-    setFilter(f);
-    const first = traps.find((x) => f === 'all' || x.ch.chapterId === f);
-    if (first && !(f === 'all' || t.ch.chapterId === f)) onPick(first.id);
+  const solved = (p) => !!solvedMap[p.key];
+  const mark = (p) => setSolvedMap((m) => ({ ...m, [p.key]: true }));
+  const idx = views.indexOf(t);
+
+  const pills = views.map((x) => ({
+    id: x.id, label: x.items.slice(0, 2).join('／'), sub: x.chs.map(chapterShort).join('・'),
+    done: x.prompts.every((p) => solvedMap[p.key]),
+  }));
+  const pickSubject = (sub) => {
+    setTf({ subject: sub, chapter: 'all' });
+    const first = trapViews({ chapterIds: sub === '全部' ? undefined : chapters.filter((c) => subjectOf(c) === sub).map((c) => c.chapterId), merge: true })[0];
+    if (first) onPick(first.id);
   };
-  const chips = [{ id: 'all', label: '全部', n: traps.length }, ...chapterList.map((r) => ({ id: r.ch.chapterId, label: chapterShort(r.ch), n: r.n }))];
-  const active = outOfFilter ? 'all' : filter;
+  const pickChapter = (c) => {
+    setTf({ ...tf, chapter: c });
+    const first = trapViews({ chapterIds: c === 'all' ? chapterList.map((x) => x.chapterId) : [c], merge: c === 'all' })[0];
+    if (first) onPick(first.id);
+  };
+  const count = (sub) => trapViews({ chapterIds: sub === '全部' ? undefined : chapters.filter((c) => subjectOf(c) === sub).map((c) => c.chapterId), merge: true }).length;
+  const chip = (on, onClick, label, n, role) => (
+    <button type="button" role={role} aria-checked={on} onClick={onClick}
+      className={`min-h-10 shrink-0 rounded-full px-4 text-sm font-bold ${on ? 'bg-indigo-600 text-white' : 'bg-white text-slate-700 ring-1 ring-slate-200'}`}>
+      {on && '✓ '}{label}<span className={`ml-1 text-xs font-medium ${on ? 'text-indigo-200' : 'text-slate-400'}`}>{n}</span>
+    </button>
+  );
+  const nQ = t.prompts.length;
   return (
     <div className="pb-10">
-      <div className="no-scrollbar -mx-4 mb-2 flex gap-1.5 overflow-x-auto px-4 pb-1" role="radiogroup" aria-label="章で絞り込み">
-        {chips.map((c) => (
-          <button key={c.id} type="button" role="radio" aria-checked={active === c.id} onClick={() => pickFilter(c.id)}
-            className={`min-h-10 shrink-0 rounded-full px-4 text-sm font-bold ${active === c.id ? 'bg-indigo-600 text-white' : 'bg-white text-slate-700 ring-1 ring-slate-200'}`}>
-            {active === c.id && '✓ '}{c.label}<span className={`ml-1 text-xs font-medium ${active === c.id ? 'text-indigo-200' : 'text-slate-400'}`}>{c.n}</span>
-          </button>
-        ))}
+      {origin && (
+        <button type="button" onClick={onBack} data-trap-back className="mb-2 inline-flex min-h-10 items-center gap-1 rounded-full bg-white px-3 text-xs font-bold text-indigo-700 ring-1 ring-indigo-200 active:bg-indigo-50">
+          <ChevronLeft className="h-4 w-4" />{origin.label}
+        </button>
+      )}
+      <div className="no-scrollbar -mx-4 mb-1.5 flex gap-1.5 overflow-x-auto px-4 pb-1" role="radiogroup" aria-label="分野で絞り込み">
+        {chip(tf.subject === '全部', () => pickSubject('全部'), '全部', count('全部'), 'radio')}
+        {subjects.map((x) => <React.Fragment key={x}>{chip(tf.subject === x, () => pickSubject(x), x, count(x), 'radio')}</React.Fragment>)}
       </div>
+      {chapterList.length > 1 && (
+        <div className="no-scrollbar -mx-4 mb-2 flex gap-1.5 overflow-x-auto px-4 pb-1" role="radiogroup" aria-label="章で絞り込み">
+          {chip(tf.chapter === 'all', () => pickChapter('all'), tf.subject === '全部' ? '全章' : `${tf.subject}の全章`, trapViews({ chapterIds: chapterList.map((c) => c.chapterId), merge: true }).length, 'radio')}
+          {chapterList.map((c) => <React.Fragment key={c.chapterId}>{chip(tf.chapter === c.chapterId, () => pickChapter(c.chapterId), chapterShort(c), (c.trapSets ?? []).length, 'radio')}</React.Fragment>)}
+        </div>
+      )}
       <Pills items={pills} activeId={t.id} onPick={onPick} />
-      <h2 className="mb-1 flex items-center gap-1.5 text-lg font-extrabold text-slate-900"><Scale className="h-5 w-5 text-indigo-600" />ひっかけ対比</h2>
-      <p className="mb-1.5 flex min-w-0 items-center gap-1.5 text-xs" data-trap-chapter={t.ch.chapterId}>
-        <span className="shrink-0 rounded-full bg-slate-200 px-2 py-0.5 font-bold text-slate-700">{chapterShort(t.ch)}</span>
-        <span className="truncate text-slate-500">{t.ch.title.replace(chapterShort(t.ch), '').trim() || t.ch.title}</span>
+      <h2 className="mb-1 flex items-center gap-1.5 text-lg font-extrabold text-slate-900"><Scale className="h-5 w-5 text-indigo-600" />ひっかけ対比
+        <span className="ml-auto text-xs font-bold text-slate-400" data-trap-position>セット {idx + 1}／{views.length}</span></h2>
+      <p className="mb-1.5 flex flex-wrap items-center gap-1.5 text-xs" data-trap-chapter={t.chs.map((c) => c.chapterId).join(',')}>
+        {t.chs.map((c) => (
+          <span key={c.chapterId} className="inline-flex min-w-0 items-center gap-1">
+            <span className="shrink-0 rounded-full bg-slate-200 px-2 py-0.5 font-bold text-slate-700">{chapterShort(c)}</span>
+            <span className="truncate text-slate-500">{chapterName(c).replace(chapterShort(c), '').trim()}</span>
+          </span>
+        ))}
       </p>
-      <p className="mb-3 px-0.5 text-xs text-slate-500">設問ごとに「どちらの話か」をタップ。正解すると、下の対比ボードの該当する列に入ります。</p>
+      <p className="mb-3 px-0.5 text-xs text-slate-500">設問ごとに「どちらの話か」をタップ。正解すると、下の対比ボードの該当する列に入ります。（このセットの設問：{nQ}問）</p>
 
-      <div className={`mb-4 grid gap-2 ${t.items.length > 2 ? 'grid-cols-2' : 'grid-cols-2'}`}>
+      <div className="mb-4 grid grid-cols-2 gap-2">
         {t.items.map((it, j) => {
-          const got = t.prompts.map((p, i) => ({ p, i })).filter(({ p, i }) => p.answer === it && solved[i]);
+          const got = t.prompts.filter((p) => p.answer === it && solved(p));
           return (
             <div key={it} className={`min-h-24 rounded-2xl border p-2.5 ${TONE[j % 4].col}`}>
               <div className={`mb-2 rounded-lg px-2 py-1.5 text-center text-sm font-extrabold ${TONE[j % 4].head}`}>{it}</div>
               {got.length === 0 && <p className="px-1 text-center text-[11px] text-slate-400">まだ空です</p>}
-              {got.map(({ p, i }) => <p key={i} className="animate-fade-in mb-1.5 rounded-lg bg-white/90 p-2 text-xs leading-relaxed text-slate-700 shadow-sm">{p.why}</p>)}
+              {got.map((p) => <p key={p.key} className="animate-fade-in mb-1.5 rounded-lg bg-white/90 p-2 text-xs leading-relaxed text-slate-700 shadow-sm"><Prose text={p.why} /></p>)}
             </div>
           );
         })}
       </div>
 
       <div className="space-y-3">
-        {t.prompts.map((p, i) => <Prompt key={`${t.id}-${i}`} t={t} p={p} i={i} tone={i} solved={!!solved[i]} onSolved={mark} />)}
+        {t.prompts.map((p, i) => <Prompt key={p.key} t={t} p={p} i={i} tone={i} solved={solved(p)} onSolved={() => mark(p)} />)}
       </div>
     </div>
   );
