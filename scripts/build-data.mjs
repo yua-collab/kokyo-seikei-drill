@@ -43,6 +43,7 @@ const validateShape = new Ajv({ allErrors: true }).compile({
   properties: {
     chapterId: { type: 'string' },
     order: { type: 'integer' },
+    subject: { type: 'string', enum: ['公共', '政治', '経済'] },
     title: { type: 'string' },
     stageA: itemSchema(['term_card']),
     stageB: itemSchema(['exercise']),
@@ -77,9 +78,9 @@ function mergeChapter(dir) {
     if (last?.data._meta.hasMore) warn(last.where, `続き（${last.data._meta.next}）が未取り込みです`);
   }
 
-  const ch = { chapterId: undefined, order: undefined, title: undefined, stageA: [], stageB: [], stageC: [], notes: {}, dummyNotes: [], trapSets: [] };
+  const ch = { chapterId: undefined, order: undefined, subject: undefined, title: undefined, stageA: [], stageB: [], stageC: [], notes: {}, dummyNotes: [], trapSets: [] };
   for (const { where, data } of parts) {
-    for (const key of ['chapterId', 'order', 'title']) {
+    for (const key of ['chapterId', 'order', 'subject', 'title']) {
       if (data[key] === undefined) continue;
       if (ch[key] === undefined) ch[key] = data[key];
       else if (ch[key] !== data[key]) err(where, `${key} が他のパートと一致しません`);
@@ -94,6 +95,7 @@ function mergeChapter(dir) {
       else ch.notes[id] = note;
     }
   }
+  if (ch.subject === undefined) ch.subject = '公共'; // subject 無しの既存データは公共として扱う
   if (ch.chapterId !== dir) err(dir, `chapterId（${ch.chapterId}）とフォルダ名が一致しません`);
   return ch;
 }
