@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 275" font-family="sans-serif" fill="#222">
+  <rect width="390" height="275" fill="#fff"/>
+  <!-- 単位 -->
+  <text x="38" y="16" text-anchor="end" font-size="11">%</text>
+  <!-- 横グリッド線 -->
+  <g stroke="#ccc" stroke-width="0.7">
+    <line x1="42" y1="26" x2="372" y2="26"/>
+    <line x1="42" y1="42" x2="372" y2="42"/>
+    <line x1="42" y1="58" x2="372" y2="58"/>
+    <line x1="42" y1="74" x2="372" y2="74"/>
+    <line x1="42" y1="90" x2="372" y2="90"/>
+    <line x1="42" y1="106" x2="372" y2="106"/>
+    <line x1="42" y1="122" x2="372" y2="122"/>
+    <line x1="42" y1="138" x2="372" y2="138"/>
+    <line x1="42" y1="154" x2="372" y2="154"/>
+  </g>
+  <!-- 軸線・目盛り -->
+  <g stroke="#222" stroke-width="1">
+    <line x1="42" y1="26" x2="42" y2="170"/>
+    <line x1="42" y1="170" x2="372" y2="170"/>
+    <line x1="75" y1="170" x2="75" y2="173"/>
+    <line x1="108" y1="170" x2="108" y2="173"/>
+    <line x1="141" y1="170" x2="141" y2="173"/>
+    <line x1="174" y1="170" x2="174" y2="173"/>
+    <line x1="207" y1="170" x2="207" y2="173"/>
+    <line x1="240" y1="170" x2="240" y2="173"/>
+    <line x1="273" y1="170" x2="273" y2="173"/>
+    <line x1="306" y1="170" x2="306" y2="173"/>
+    <line x1="339" y1="170" x2="339" y2="173"/>
+    <line x1="372" y1="170" x2="372" y2="173"/>
+  </g>
+  <!-- 縦軸ラベル -->
+  <g text-anchor="end" font-size="10.5">
+    <text x="36" y="30">90</text>
+    <text x="36" y="46">80</text>
+    <text x="36" y="62">70</text>
+    <text x="36" y="78">60</text>
+    <text x="36" y="94">50</text>
+    <text x="36" y="110">40</text>
+    <text x="36" y="126">30</text>
+    <text x="36" y="142">20</text>
+    <text x="36" y="158">10</text>
+    <text x="36" y="174">0</text>
+  </g>
+  <!-- 横軸ラベル -->
+  <g text-anchor="middle" font-size="9.5">
+    <text x="42" y="183">15</text><text x="42" y="193" transform="rotate(90 42 190)">〜</text><text x="42" y="204">19</text>
+    <text x="75" y="183">20</text><text x="75" y="193" transform="rotate(90 75 190)">〜</text><text x="75" y="204">24</text>
+    <text x="108" y="183">25</text><text x="108" y="193" transform="rotate(90 108 190)">〜</text><text x="108" y="204">29</text>
+    <text x="141" y="183">30</text><text x="141" y="193" transform="rotate(90 141 190)">〜</text><text x="141" y="204">34</text>
+    <text x="174" y="183">35</text><text x="174" y="193" transform="rotate(90 174 190)">〜</text><text x="174" y="204">39</text>
+    <text x="207" y="183">40</text><text x="207" y="193" transform="rotate(90 207 190)">〜</text><text x="207" y="204">44</text>
+    <text x="240" y="183">45</text><text x="240" y="193" transform="rotate(90 240 190)">〜</text><text x="240" y="204">49</text>
+    <text x="273" y="183">50</text><text x="273" y="193" transform="rotate(90 273 190)">〜</text><text x="273" y="204">54</text>
+    <text x="306" y="183">55</text><text x="306" y="193" transform="rotate(90 306 190)">〜</text><text x="306" y="204">59</text>
+    <text x="339" y="183">60</text><text x="339" y="193" transform="rotate(90 339 190)">〜</text><text x="339" y="204">64</text>
+    <text x="372" y="183">65歳</text><text x="372" y="194">以</text><text x="372" y="205">上</text>
+  </g>
+  <!-- 1974年（点線・◆） -->
+  <polyline fill="none" stroke="#555" stroke-width="1.3" stroke-dasharray="2,2" points="42,131.6 75,64.4 108,101.2 141,98 174,83.6 207,72.4 240,70.8 273,78.8 306,91.6 339,109.2 372,144.4"/>
+  <g fill="#444">
+    <polygon points="42,128.4 45.2,131.6 42,134.8 38.8,131.6"/>
+    <polygon points="75,61.2 78.2,64.4 75,67.6 71.8,64.4"/>
+    <polygon points="108,98 111.2,101.2 108,104.4 104.8,101.2"/>
+    <polygon points="141,94.8 144.2,98 141,101.2 137.8,98"/>
+    <polygon points="174,80.4 177.2,83.6 174,86.8 170.8,83.6"/>
+    <polygon points="207,69.2 210.2,72.4 207,75.6 203.8,72.4"/>
+    <polygon points="240,67.6 243.2,70.8 240,74 236.8,70.8"/>
+    <polygon points="273,75.6 276.2,78.8 273,82 269.8,78.8"/>
+    <polygon points="306,88.4 309.2,91.6 306,94.8 302.8,91.6"/>
+    <polygon points="339,106 342.2,109.2 339,112.4 335.8,109.2"/>
+    <polygon points="372,141.2 375.2,144.4 372,147.6 368.8,144.4"/>
+  </g>
+  <!-- 1994年（破線・×） -->
+  <polyline fill="none" stroke="#333" stroke-width="1.4" stroke-dasharray="5,3" points="42,142.8 75,51.6 108,66 141,84.4 174,73.2 207,59.6 240,56.4 273,62.8 306,80.4 339,107.6 372,144.4"/>
+  <g stroke="#222" stroke-width="1.2">
+    <path d="M39.4,140.2 L44.6,145.4 M44.6,140.2 L39.4,145.4"/>
+    <path d="M72.4,49 L77.6,54.2 M77.6,49 L72.4,54.2"/>
+    <path d="M105.4,63.4 L110.6,68.6 M110.6,63.4 L105.4,68.6"/>
+    <path d="M138.4,81.8 L143.6,87 M143.6,81.8 L138.4,87"/>
+    <path d="M171.4,70.6 L176.6,75.8 M176.6,70.6 L171.4,75.8"/>
+    <path d="M204.4,57 L209.6,62.2 M209.6,57 L204.4,62.2"/>
+    <path d="M237.4,53.8 L242.6,59 M242.6,53.8 L237.4,59"/>
+    <path d="M270.4,60.2 L275.6,65.4 M275.6,60.2 L270.4,65.4"/>
+    <path d="M303.4,77.8 L308.6,83 M308.6,77.8 L303.4,83"/>
+    <path d="M336.4,105 L341.6,110.2 M341.6,105 L336.4,110.2"/>
+    <path d="M369.4,141.8 L374.6,147 M374.6,141.8 L369.4,147"/>
+  </g>
+  <!-- 2014年（実線・●） -->
+  <polyline fill="none" stroke="#111" stroke-width="1.8" points="42,144.4 75,58 108,42 141,56.4 174,56.4 207,50 240,46 273,48.4 306,61.2 339,91.6 372,146"/>
+  <g fill="#111">
+    <circle cx="42" cy="144.4" r="2.5"/>
+    <circle cx="75" cy="58" r="2.5"/>
+    <circle cx="108" cy="42" r="2.5"/>
+    <circle cx="141" cy="56.4" r="2.5"/>
+    <circle cx="174" cy="56.4" r="2.5"/>
+    <circle cx="207" cy="50" r="2.5"/>
+    <circle cx="240" cy="46" r="2.5"/>
+    <circle cx="273" cy="48.4" r="2.5"/>
+    <circle cx="306" cy="61.2" r="2.5"/>
+    <circle cx="339" cy="91.6" r="2.5"/>
+    <circle cx="372" cy="146" r="2.5"/>
+  </g>
+  <!-- 凡例 -->
+  <g font-size="11">
+    <line x1="72" y1="224" x2="98" y2="224" stroke="#555" stroke-width="1.3" stroke-dasharray="2,2"/>
+    <polygon points="85,220.8 88.2,224 85,227.2 81.8,224" fill="#444"/>
+    <text x="103" y="228">1974年</text>
+
+    <line x1="162" y1="224" x2="188" y2="224" stroke="#333" stroke-width="1.4" stroke-dasharray="5,3"/>
+    <path d="M172.4,221.4 L177.6,226.6 M177.6,221.4 L172.4,226.6" stroke="#222" stroke-width="1.2"/>
+    <text x="193" y="228">1994年</text>
+
+    <line x1="252" y1="224" x2="278" y2="224" stroke="#111" stroke-width="1.8"/>
+    <circle cx="265" cy="224" r="2.5" fill="#111"/>
+    <text x="283" y="228">2014年</text>
+  </g>
+  <!-- 資料 -->
+  <g font-size="9.5" text-anchor="start">
+    <text x="12" y="249">（資料）総務省統計局「労働力調査 長期時系列データ（基本統計）」</text>
+    <text x="50" y="263">（総務省統計局Webページ）により作成。</text>
+  </g>
+</svg>
