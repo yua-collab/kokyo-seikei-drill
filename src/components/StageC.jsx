@@ -1,16 +1,12 @@
 import { useMemo, useRef, useState } from 'react';
-import { ChevronRight, Lightbulb, Pin, Crosshair, ListChecks, RotateCcw, Shuffle, Undo2 } from 'lucide-react';
+import { ChevronRight, Lightbulb, Pin, RotateCcw, Shuffle, Undo2 } from 'lucide-react';
 import { useProgress } from '../lib/store.jsx';
 import { useNav } from '../lib/nav.js';
 import { blanksOf, bLabel, cLabel, dummiesAskedIn, dummyTitle, isMastered, noteIdsForChoice, unitKeys, INDEX } from '../lib/data.js';
 import { circ, getPool, isObj, lab, poolVals } from '../lib/util.js';
 import { Empty, NoteBtn, Pills, ReviewFlags, TagChips } from './ui.jsx';
 import { Rich, RichCtx } from './rich.jsx';
-
-const KIND = {
-  person_swap: '人物のすり替え', term_swap: '用語のすり替え', definition_error: '定義の誤り',
-  scope_or_number: '範囲・数字の誤り', cause_or_relation: '因果・関係の誤り', other: 'その他',
-};
+import { UnderlineQuotes } from './Quote.jsx';
 
 // ---- 共通：出典バッジ（問題の上）・問題文・関連する知識シート・B のダミーから出題された印 ----
 function Head({ p, ch, kindLabel }) {
@@ -29,6 +25,7 @@ function Head({ p, ch, kindLabel }) {
       <div className="text-xs text-slate-400">{p.sectionTitle}{p.page != null && `　ワーク p.${p.page}`}</div>
       <div className="mt-2 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
         <p className="whitespace-pre-line text-base font-bold leading-relaxed text-slate-900">{p.prompt}</p>
+        <UnderlineQuotes text={p.prompt} p={p} />
       </div>
       {asked.map((d) => (
         <button key={d.id ?? d.term} type="button" onClick={() => jump(d.forId)} className="mt-2 flex min-h-10 w-full items-center justify-between rounded-xl bg-rose-50 px-3 py-2 text-left text-xs font-bold text-rose-700 active:bg-rose-100">
@@ -110,7 +107,7 @@ function ModeSwitch({ mark, setMark, p }) {
 }
 
 // ---------------------------------------------------------------------------
-// 正誤問題（error_correction）。4択 / 誤文ハンター は進め方がまったく別
+// 正誤問題（error_correction）：4択で選ぶ → 誤りの語句が取り消し線＋「➔ 正しい語句」で出る
 // ---------------------------------------------------------------------------
 function spanRanges(text, errors) {
   const r = [];
@@ -120,14 +117,6 @@ function spanRanges(text, errors) {
   });
   return r.sort((a, b) => a.s - b.s).filter((x, i, a) => i === 0 || x.s >= a[i - 1].e);
 }
-function tokenize(str, offset) {
-  if (!str) return [];
-  if (typeof Intl !== 'undefined' && Intl.Segmenter) {
-    return [...new Intl.Segmenter('ja', { granularity: 'word' }).segment(str)].map((x) => ({ t: x.segment, s: offset + x.index }));
-  }
-  return (str.match(/.{1,2}/gs) ?? []).map((t, i) => ({ t, s: offset + i * 2 }));
-}
-
 // 誤りの語句：取り消し線 ＋ ➔ 正しい語句
 const Fix = ({ e }) => (
   <span className="mx-0.5 inline">
@@ -151,70 +140,16 @@ function InlineText({ c, showFix }) {
   return <>{out}</>;
 }
 
-// ハンター：文を「タップできる語句」に分けて表示。誤りの語句は直接タップして見つける
-function HuntText({ c, found, onHit, onMiss, reveal }) {
-  const ranges = spanRanges(c.text, c.errors);
-  const parts = [];
-  let pos = 0;
-  for (const r of ranges) {
-    if (r.s > pos) parts.push({ plain: c.text.slice(pos, r.s), s: pos });
-    parts.push({ err: r });
-    pos = r.e;
-  }
-  if (pos < c.text.length) parts.push({ plain: c.text.slice(pos), s: pos });
-  const tokenCls = 'cursor-pointer rounded-md border-b-2 border-dashed border-slate-300 bg-slate-50 px-0.5 py-1 transition-colors active:bg-indigo-100';
-  return (
-    <span className="leading-[2.6]">
-      {parts.map((pt, i) => {
-        if (pt.err) {
-          const e = c.errors[pt.err.idx];
-          if (found[pt.err.idx] || reveal) return <Fix key={i} e={e} />;
-          return tokenize(e.span, pt.err.s).map((tk, j) => (
-            <button key={`${i}-${j}`} type="button" onClick={() => onHit(pt.err.idx)} className={tokenCls}>{tk.t}</button>
-          ));
-        }
-        return tokenize(pt.plain, pt.s).map((tk, j) => (
-          <button key={`${i}-${j}`} type="button" onClick={() => onMiss(tk.t.trim() || '　')} className={tokenCls}>{tk.t}</button>
-        ));
-      })}
-    </span>
-  );
-}
-
 function ErrorCorrection({ p, ch, onNext, last }) {
   const prog = useProgress();
-  const totalErr = p.choices.reduce((a, c) => a + c.errors.length, 0);
-  const canHunt = totalErr > 0;
-  const [kind, setKind] = useState('choose'); // 'choose'＝4択 / 'hunt'＝誤文ハンター
   const [picked, setPicked] = useState(null);
   const recorded = useRef(false);
   const rec = (ok) => { if (!recorded.current) { recorded.current = true; prog.answer(p.id, ok); } };
-
-  // ハンター用
-  const [found, setFound] = useState({});
-  const [miss, setMiss] = useState(0);
-  const [msg, setMsg] = useState(null);
-  const [shake, setShake] = useState(0);
-  const [giveUp, setGiveUp] = useState(false);
-  const foundN = Object.keys(found).length;
-  const huntDone = canHunt && foundN >= totalErr;
-  const reveal = giveUp;
-
-  const hit = (n, i) => {
-    if (found[`${n}:${i}`] || huntDone) return;
-    const nf = { ...found, [`${n}:${i}`]: true };
-    setFound(nf);
-    const e = p.choices.find((c) => c.n === n).errors[i];
-    setMsg({ ok: true, t: `✔ 誤りです！ 正しくは「${e.fix}」（${KIND[e.kind] ?? 'その他'}）` });
-    if (Object.keys(nf).length >= totalErr) rec(true);
-  };
-  const missTap = (t) => { setMiss((m) => m + 1); setShake((s) => s + 1); setMsg({ ok: false, t: `「${t}」は誤りではありません` }); };
-
-  const done = kind === 'choose' ? picked != null : huntDone || giveUp;
+  const done = picked != null;
   const ok = picked === p.correctChoice;
   const pick = (n) => { if (picked != null) return; setPicked(n); rec(n === p.correctChoice); };
 
-  const choiceNote = (c, showAll) => showAll && c.note && (
+  const choiceNote = (c, show) => show && c.note && (
     <p className="animate-fade-in mt-2 flex gap-1.5 border-t border-slate-200/70 pt-2 text-sm leading-relaxed text-slate-700">
       <span className="shrink-0">{c.correct ? '💡' : '※'}</span><span className="whitespace-pre-line">{c.note}</span>
     </p>
@@ -224,81 +159,42 @@ function ErrorCorrection({ p, ch, onNext, last }) {
     <>
       <Head p={p} ch={ch} kindLabel={p.ask === 'incorrect' ? '誤っているものを選ぶ' : '正しいものを選ぶ'} />
 
-      {/* 問題の種類：画面の上にはっきり表示 */}
-      {canHunt && !done && (
-        <Seg label="問題の種類" value={kind} set={setKind} items={[
-          ['choose', '4択で解く', <ListChecks key="a" className="h-4 w-4" />],
-          ['hunt', '誤文ハンターで解く', <Crosshair key="b" className="h-4 w-4" />],
-        ]} />
-      )}
-      <div className={`mt-3 rounded-xl border-2 px-3 py-2.5 text-sm font-bold ${kind === 'hunt' ? 'border-rose-300 bg-rose-50 text-rose-800' : 'border-indigo-200 bg-indigo-50 text-indigo-800'}`}>
-        {kind === 'hunt'
-          ? <>🎯 誤文ハンター：文の中の<u>誤りだと思う語句</u>を直接タップ。誤りを<b>全部見つけたら完了</b>です。<span className="mt-0.5 block text-xs font-medium">見つけた誤り {foundN} / {totalErr}　　ミス {miss}</span></>
-          : <>🔤 4択で解く問題：①〜④から1つ選びます。選ぶと、各文の誤りが取り消し線と「➔ 正しい語句」で出ます。</>}
+      <div className="mt-3 rounded-xl border-2 border-indigo-200 bg-indigo-50 px-3 py-2.5 text-sm font-bold text-indigo-800">
+        🔤 4択で解く問題：①〜④から1つ選びます。選ぶと、各文の誤りが取り消し線と「➔ 正しい語句」で出ます。
       </div>
 
-      {kind === 'choose' ? (
-        <div className="mt-3 space-y-3">
-          {p.choices.map((c) => {
-            const isAns = picked != null && c.n === p.correctChoice;
-            const isBad = picked != null && picked === c.n && !isAns;
-            const cls = isAns ? 'border-emerald-500 bg-emerald-50' : isBad ? 'border-rose-400 bg-rose-50' : 'border-slate-200 bg-white';
-            const nids = picked != null ? noteIdsForChoice(c.text, ch, p.id) : [];
-            const body = (
-              <div className="flex gap-2.5 text-[15px] leading-loose">
-                <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-slate-100 text-sm font-extrabold text-slate-700">{c.n}</span>
-                <span className="flex-1"><InlineText c={c} showFix={picked != null} /></span>
-              </div>
-            );
-            return (
-              <div key={c.n} className={`rounded-2xl border-2 p-3 shadow-sm transition-all ${cls}`}>
-                {picked == null
-                  ? <button type="button" onClick={() => pick(c.n)} className="block min-h-12 w-full text-left active:opacity-70">{body}</button>
-                  : body}
-                {picked != null && (
-                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs font-bold">
-                    {isAns && <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-white">⭕ 正解</span>}
-                    {isBad && <span className="rounded-full bg-rose-600 px-2 py-0.5 text-white">❌ あなたの選択</span>}
-                    <span className={`rounded-full px-2 py-0.5 ${c.correct ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>{c.correct ? '正しい文' : '誤りの文'}</span>
-                    <NoteBtn ids={nids} notes={ch.notes} />
-                  </div>
-                )}
-                {choiceNote(c, picked != null)}
-              </div>
-            );
-          })}
-        </div>
-      ) : (
-        <div className="mt-3 space-y-3">
-          {p.choices.map((c) => {
-            const f2 = Object.fromEntries(c.errors.map((_, i) => [i, !!found[`${c.n}:${i}`]]));
-            return (
-              <div key={c.n} className="rounded-2xl border-2 border-slate-200 bg-white p-3 shadow-sm">
-                <div className="flex gap-2.5 text-[15px]">
-                  <span className="mt-1 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-slate-100 text-sm font-extrabold text-slate-700">{c.n}</span>
-                  <span className="flex-1"><HuntText c={c} found={f2} reveal={reveal} onHit={(i) => hit(c.n, i)} onMiss={missTap} /></span>
-                </div>
-                {done && c.errors.length === 0 && <p className="mt-1.5 text-xs font-bold text-emerald-700">⭕ 誤りのない文</p>}
-                {choiceNote(c, done)}
-              </div>
-            );
-          })}
-          {!done && (
-            <div className={`rounded-xl border p-3 text-center text-sm font-bold ${msg ? (msg.ok ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-slate-200 bg-slate-50 text-slate-600') : 'border-dashed border-slate-300 text-slate-400'} ${!msg?.ok && shake ? 'animate-shake' : ''}`} key={shake}>
-              {msg ? msg.t : 'タップできる語句（点線の下線）から、誤りを探そう'}
+      <div className="mt-3 space-y-3">
+        {p.choices.map((c) => {
+          const isAns = done && c.n === p.correctChoice;
+          const isBad = done && picked === c.n && !isAns;
+          const cls = isAns ? 'border-emerald-500 bg-emerald-50' : isBad ? 'border-rose-400 bg-rose-50' : 'border-slate-200 bg-white';
+          const nids = done ? noteIdsForChoice(c.text, ch, p.id) : [];
+          const body = (
+            <div className="flex gap-2.5 text-[15px] leading-loose">
+              <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-slate-100 text-sm font-extrabold text-slate-700">{c.n}</span>
+              <span className="flex-1"><InlineText c={c} showFix={done} /></span>
             </div>
-          )}
-          {!done && <button type="button" onClick={() => setGiveUp(true)} className="min-h-10 w-full text-xs text-slate-500">わからないので誤りを見る（記録しません）</button>}
-        </div>
-      )}
+          );
+          return (
+            <div key={c.n} className={`rounded-2xl border-2 p-3 shadow-sm transition-all ${cls}`}>
+              {!done
+                ? <button type="button" onClick={() => pick(c.n)} className="block min-h-12 w-full text-left active:opacity-70">{body}</button>
+                : body}
+              {done && (
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs font-bold">
+                  {isAns && <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-white">⭕ 正解</span>}
+                  {isBad && <span className="rounded-full bg-rose-600 px-2 py-0.5 text-white">❌ あなたの選択</span>}
+                  <span className={`rounded-full px-2 py-0.5 ${c.correct ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>{c.correct ? '正しい文' : '誤りの文'}</span>
+                  <NoteBtn ids={nids} notes={ch.notes} />
+                </div>
+              )}
+              {choiceNote(c, done)}
+            </div>
+          );
+        })}
+      </div>
 
-      {done && kind === 'choose' && <Result ok={ok} />}
-      {done && kind === 'hunt' && (
-        <p className="animate-fade-in mt-3 rounded-xl bg-emerald-50 p-3 text-center font-bold text-emerald-800">
-          {giveUp && !huntDone ? '誤りを表示しました' : `🎉 誤りを全部見つけました！ ミス${miss}回`}
-          <span className="mt-1 block text-sm font-medium">この問題の答え：{p.correctChoice}（{p.ask === 'incorrect' ? '誤りを含む文' : '誤りのない文'}）</span>
-        </p>
-      )}
+      {done && <Result ok={ok} />}
       {done && <After k={p.id} onNext={onNext} last={last} />}
     </>
   );
@@ -354,7 +250,7 @@ function Matching({ p, ch, onNext, last }) {
               <span className="flex-1 leading-relaxed">{it.text}</span>
               {!mark && (
                 <button type="button" disabled={judged} aria-label={slots[it.key] ? `${it.key}の答えを取り消す` : `${it.key}の答え枠`} onClick={() => (slots[it.key] ? clear(it.key) : setActive(it.key))}
-                  className={`min-h-11 min-w-20 shrink-0 rounded-xl border-2 px-2 text-sm font-bold transition-all ${judged ? (itemOk(it.key) ? 'border-emerald-500 bg-emerald-50 text-emerald-800' : 'border-rose-500 bg-rose-50 text-rose-800') : active === it.key ? 'border-indigo-600 bg-white ring-2 ring-indigo-300' : slots[it.key] ? 'border-indigo-300 bg-indigo-100 text-indigo-900' : 'border-dashed border-slate-300 text-slate-400'}`}>
+                  className={`min-h-11 min-w-20 max-w-[60%] shrink-0 break-words rounded-xl border-2 px-2 py-1 text-sm font-bold leading-snug transition-all ${judged ? (itemOk(it.key) ? 'border-emerald-500 bg-emerald-50 text-emerald-800' : 'border-rose-500 bg-rose-50 text-rose-800') : active === it.key ? 'border-indigo-600 bg-white ring-2 ring-indigo-300' : slots[it.key] ? 'border-indigo-300 bg-indigo-100 text-indigo-900' : 'border-dashed border-slate-300 text-slate-400'}`}>
                   {judged && (itemOk(it.key) ? '⭕ ' : '❌ ')}{slots[it.key] ? labelOf(slots[it.key]) : 'タップ'}
                 </button>
               )}

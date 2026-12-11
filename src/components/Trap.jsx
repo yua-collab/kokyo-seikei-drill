@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ChevronRight, Scale } from 'lucide-react';
 import { useProgress } from '../lib/store.jsx';
 import { useNav } from '../lib/nav.js';
-import { INDEX, cLabel, refTitle, traps } from '../lib/data.js';
+import { INDEX, cLabel, chapterShort, refTitle, traps } from '../lib/data.js';
 import { Pills, PinBtn } from './ui.jsx';
 
 // ひっかけ対比：2〜4つの用語・考え方を並べ、設問ごとに「どちらの話か」をタップで確かめる
@@ -64,17 +64,53 @@ function Prompt({ t, p, i, tone, onSolved, solved }) {
 }
 
 export default function Trap({ setId, onPick }) {
-  const t = traps.find((x) => x.id === setId) ?? traps[0];
+  // 章の絞り込み：'all' か chapterId。対比を持つ章を、章の並び順にデータから自動で出す
+  const [filter, setFilter] = useState('all');
+  const chapterList = useMemo(() => {
+    const m = new Map();
+    for (const t of traps) {
+      const r = m.get(t.ch.chapterId) ?? { ch: t.ch, n: 0 };
+      r.n++;
+      m.set(t.ch.chapterId, r);
+    }
+    return [...m.values()].sort((a, b) => a.ch.order - b.ch.order);
+  }, []);
+  const target = traps.find((x) => x.id === setId) ?? traps[0];
+  // 知識シートなどから、いまの絞り込みに入っていない章の対比へ飛んできたら、絞り込みを「全部」に戻す
+  const outOfFilter = !!target && filter !== 'all' && target.ch.chapterId !== filter;
+  useEffect(() => { if (outOfFilter) setFilter('all'); }, [outOfFilter]);
+  const shown = filter === 'all' || outOfFilter ? traps : traps.filter((x) => x.ch.chapterId === filter);
+  const t = shown.find((x) => x.id === setId) ?? shown[0];
   // 解いた設問は、セットを切り替えても残す（この画面を開いている間）
   const [solvedMap, setSolvedMap] = useState({});
   if (!t) return <p className="py-16 text-center text-slate-500">ひっかけ対比のデータがありません。</p>;
   const solved = solvedMap[t.id] ?? {};
   const mark = (i) => setSolvedMap((m) => ({ ...m, [t.id]: { ...(m[t.id] ?? {}), [i]: true } }));
-  const pills = traps.map((x) => ({ id: x.id, label: x.items.slice(0, 2).join('／'), done: x.prompts.every((_, i) => solvedMap[x.id]?.[i]) }));
+  const multi = chapterList.length > 1;
+  const pills = shown.map((x) => ({ id: x.id, label: `${multi && filter === 'all' ? `${chapterShort(x.ch)} ` : ''}${x.items.slice(0, 2).join('／')}`, done: x.prompts.every((_, i) => solvedMap[x.id]?.[i]) }));
+  const pickFilter = (f) => {
+    setFilter(f);
+    const first = traps.find((x) => f === 'all' || x.ch.chapterId === f);
+    if (first && !(f === 'all' || t.ch.chapterId === f)) onPick(first.id);
+  };
+  const chips = [{ id: 'all', label: '全部', n: traps.length }, ...chapterList.map((r) => ({ id: r.ch.chapterId, label: chapterShort(r.ch), n: r.n }))];
+  const active = outOfFilter ? 'all' : filter;
   return (
     <div className="pb-10">
+      <div className="no-scrollbar -mx-4 mb-2 flex gap-1.5 overflow-x-auto px-4 pb-1" role="radiogroup" aria-label="章で絞り込み">
+        {chips.map((c) => (
+          <button key={c.id} type="button" role="radio" aria-checked={active === c.id} onClick={() => pickFilter(c.id)}
+            className={`min-h-10 shrink-0 rounded-full px-4 text-sm font-bold ${active === c.id ? 'bg-indigo-600 text-white' : 'bg-white text-slate-700 ring-1 ring-slate-200'}`}>
+            {active === c.id && '✓ '}{c.label}<span className={`ml-1 text-xs font-medium ${active === c.id ? 'text-indigo-200' : 'text-slate-400'}`}>{c.n}</span>
+          </button>
+        ))}
+      </div>
       <Pills items={pills} activeId={t.id} onPick={onPick} />
       <h2 className="mb-1 flex items-center gap-1.5 text-lg font-extrabold text-slate-900"><Scale className="h-5 w-5 text-indigo-600" />ひっかけ対比</h2>
+      <p className="mb-1.5 flex min-w-0 items-center gap-1.5 text-xs" data-trap-chapter={t.ch.chapterId}>
+        <span className="shrink-0 rounded-full bg-slate-200 px-2 py-0.5 font-bold text-slate-700">{chapterShort(t.ch)}</span>
+        <span className="truncate text-slate-500">{t.ch.title.replace(chapterShort(t.ch), '').trim() || t.ch.title}</span>
+      </p>
       <p className="mb-3 px-0.5 text-xs text-slate-500">設問ごとに「どちらの話か」をタップ。正解すると、下の対比ボードの該当する列に入ります。</p>
 
       <div className={`mb-4 grid gap-2 ${t.items.length > 2 ? 'grid-cols-2' : 'grid-cols-2'}`}>

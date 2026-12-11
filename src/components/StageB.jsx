@@ -9,6 +9,7 @@ import { getPool, lab, poolVals, splitByKeywords, circ } from '../lib/util.js';
 import { Empty, ExplainBox, NoteBtn, Pills, ReviewFlags, Seg, TagChips, BottomPanel, PinBtn } from './ui.jsx';
 import { Rich, RichCtx } from './rich.jsx';
 import { Figure } from './Figures.jsx';
+import { ProblemCtx, UnderlineQuotes } from './Quote.jsx';
 
 // ---------------------------------------------------------------------------
 // 解説（explanations / memos）を、対応する空欄・設問に割り当てる。1件ずつ、そのすぐ下に出すため
@@ -40,10 +41,11 @@ function resolveExplanations(p) {
 // ---------------------------------------------------------------------------
 // 空欄カプセル
 // ---------------------------------------------------------------------------
-function Cap({ b, text, mode, state, active, shaking, pinned, hasExp, expShown, onTap, onToggleExp, onPin, noteIds, notes, first, expItems, capId }) {
+function Cap({ b, text, mode, state, active, shaking, pinned, hasExp, expShown, onTap, onToggleExp, onPin, noteIds, notes, boxHere, expItems, capId, inPlace, judge }) {
   const l = lab(b.id);
   const pre = b.mark ? `(${b.mark})` : '';
-  const width = { minWidth: `${Math.max(3.2, String(b.answer ?? '').length + 1.4)}em`, scrollMarginTop: 220 };
+  // 長い答えでも画面の幅からはみ出さない（min(…, 100%)）。はみ出す分はカプセルの中で折り返す
+  const width = { minWidth: `min(${Math.max(3.2, String(b.answer ?? '').length + 1.4)}em, 100%)`, scrollMarginTop: 220 };
   const showAnswer = mode === 'sheet' ? state === 'open' : !!state;
   let cls = 'border border-indigo-200 bg-indigo-50 text-indigo-600 active:bg-indigo-100';
   if (shaking) cls = 'animate-shake border border-rose-400 bg-rose-100 text-rose-700';
@@ -54,35 +56,47 @@ function Cap({ b, text, mode, state, active, shaking, pinned, hasExp, expShown, 
     else cls = 'border border-emerald-300 bg-emerald-100/90 text-emerald-800';
   } else if (active) cls = 'border border-indigo-600 bg-indigo-600 text-white shadow-sm ring-2 ring-indigo-300';
 
-  const bulbs = showAnswer && (hasExp || noteIds.length);
+  const bulbs = showAnswer && !!(hasExp || noteIds.length);
+  const rating = state === 'ok' ? 'ok' : state === 'ng' ? 'ng' : null;
   return (
     <>
-      <span className="mx-0.5 my-0.5 inline-flex items-center align-baseline">
-        <button id={capId} type="button" onClick={onTap} style={width} aria-label={showAnswer ? `空欄${l}：${text}` : `空欄${l}${mode === 'sheet' ? '：タップで答えを表示' : '：タップして選ぶ'}`}
-          className={`inline-flex min-h-9 items-center justify-center gap-1 rounded-lg px-2.5 py-0.5 text-[15px] font-bold transition-all ${cls}`}>
-          {showAnswer ? (
-            <span>{pinned && '📌 '}{pre}{text ?? '（解答なし）'}</span>
-          ) : (
-            <span className="flex items-center gap-1">
-              {(l || pre) && <span className="text-[11px] opacity-75">{pre}{l}</span>}
-              <span>{mode === 'sheet' ? 'タップ' : '？？？'}</span>
-            </span>
+      <span className="mx-0.5 my-0.5 inline-flex max-w-full flex-col items-start align-baseline">
+        <span className="inline-flex max-w-full items-center">
+          <button id={capId} type="button" onClick={onTap} style={width} aria-label={showAnswer ? `空欄${l}：${text}` : `空欄${l}${inPlace ? '：タップで答えを表示' : '：タップして選ぶ'}`}
+            className={`inline-flex min-h-9 min-w-0 max-w-full items-center justify-center gap-1 rounded-lg px-2.5 py-0.5 text-left text-[15px] font-bold leading-snug transition-all ${cls}`}>
+            {showAnswer ? (
+              <span>{pinned && '📌 '}{pre}{text ?? '（解答なし）'}</span>
+            ) : (
+              <span className="flex items-center gap-1">
+                {(l || pre || b.hint) && <span className="text-[11px] opacity-75">{pre}{l}{b.hint ? `${l || pre ? ' ' : ''}${b.hint}` : ''}</span>}
+                <span>{inPlace ? 'タップ' : '？？？'}</span>
+              </span>
+            )}
+          </button>
+          {bulbs && (
+            <button type="button" aria-label="解説・知識を見る" aria-expanded={expShown} onClick={onToggleExp}
+              className={`ml-0.5 grid h-8 w-8 place-items-center rounded-full text-amber-500 transition-colors active:bg-amber-100 ${expShown ? 'bg-amber-100' : ''}`}>
+              <Lightbulb className="h-4 w-4" />
+            </button>
           )}
-        </button>
-        {bulbs && (
-          <button type="button" aria-label="解説・知識を見る" aria-expanded={hasExp ? expShown : undefined} onClick={hasExp ? onToggleExp : () => noteIds[0] && onToggleExp()}
-            className={`ml-0.5 grid h-8 w-8 place-items-center rounded-full text-amber-500 transition-colors active:bg-amber-100 ${expShown ? 'bg-amber-100' : ''}`}>
-            <Lightbulb className="h-4 w-4" />
-          </button>
-        )}
-        {mode === 'sheet' && showAnswer && (
-          <button type="button" aria-pressed={pinned} aria-label={pinned ? '要復習を外す' : '要復習にピン留め'} onClick={onPin}
-            className={`grid h-8 w-8 place-items-center rounded-full transition-colors ${pinned ? 'bg-amber-100 text-amber-600' : 'text-slate-300 active:bg-slate-100'}`}>
-            <Pin className="h-4 w-4" />
-          </button>
+          {mode === 'sheet' && showAnswer && (
+            <button type="button" aria-pressed={pinned} aria-label={pinned ? '要復習を外す' : '要復習にピン留め'} onClick={onPin}
+              className={`grid h-8 w-8 place-items-center rounded-full transition-colors ${pinned ? 'bg-amber-100 text-amber-600' : 'text-slate-300 active:bg-slate-100'}`}>
+              <Pin className="h-4 w-4" />
+            </button>
+          )}
+        </span>
+        {/* 語群のない空欄：答えのすぐ下に、小さく自己判定を出す */}
+        {judge && showAnswer && (
+          <span className="mt-0.5 flex gap-0.5" role="group" aria-label={`空欄${l}の判定`}>
+            <button type="button" aria-pressed={rating === 'ok'} onClick={judge.onOk}
+              className={`min-h-8 whitespace-nowrap rounded-md px-1.5 text-[11px] font-bold transition-all active:scale-95 ${rating === 'ok' ? 'bg-emerald-600 text-white' : 'border border-emerald-300 bg-emerald-50 text-emerald-800'}`}>✓合っていた</button>
+            <button type="button" aria-pressed={rating === 'ng'} onClick={judge.onNg}
+              className={`min-h-8 whitespace-nowrap rounded-md px-1.5 text-[11px] font-bold transition-all active:scale-95 ${rating === 'ng' ? 'bg-rose-600 text-white' : 'border border-rose-300 bg-rose-50 text-rose-800'}`}>✗違った</button>
+          </span>
         )}
       </span>
-      {showAnswer && first && expShown && (
+      {showAnswer && boxHere && expShown && (hasExp || noteIds.length > 0) && (
         <ExplainBox items={expItems}
           footer={noteIds.length > 0 && (
             <span className="mt-2 flex flex-wrap gap-1.5">{noteIds.map((id) => <NoteLink key={id} note={notes[id]} />)}</span>
@@ -122,6 +136,7 @@ function SelfJudge({ k, q, ex, sub }) {
     <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
       <div className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-indigo-600"><HelpCircle className="h-4 w-4" />{q.label}（要点タップ確認）</div>
       <p className="mb-3 whitespace-pre-line text-base font-bold leading-relaxed text-slate-800">{q.prompt}</p>
+      <UnderlineQuotes text={q.prompt} className="-mt-1 mb-3" />
       {!show ? (
         <button type="button" onClick={() => setShow(true)} className="min-h-12 w-full rounded-xl bg-slate-100 py-3 text-sm font-bold text-slate-600 transition-colors active:bg-slate-200">頭の中でイメージしたらタップして確認</button>
       ) : (
@@ -156,6 +171,7 @@ function AnswerJudge({ k, q, ex }) {
   return (
     <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
       <p className="mb-3 text-base font-bold leading-relaxed text-slate-800"><Label q={q} /><span className="whitespace-pre-line">{q.prompt}</span></p>
+      <UnderlineQuotes text={q.prompt} className="-mt-1 mb-3" />
       <button type="button" onClick={() => setOpen((v) => !v)} aria-label={open ? '答えを隠す' : '答えを見る'}
         className={`mb-2 min-h-12 w-full rounded-xl px-3 py-3 text-center text-lg font-bold transition-all ${open ? 'bg-indigo-50 text-indigo-800' : 'bg-rose-500/90 text-white/90'}`}>
         {open ? (q.answer ?? '（解答なし・紙面で確認）') : 'タップして答えを見る'}
@@ -205,6 +221,7 @@ function ChoiceQ({ p, ch, q, k, ex }) {
         {q.negated && <span className="ml-1 rounded bg-rose-100 px-1.5 py-0.5 text-xs text-rose-700">適当でないもの</span>}
         {multi && <span className="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600">すべて選ぶ</span>}
       </div>
+      <UnderlineQuotes text={q.prompt} className="-mt-1 mb-3" />
       <div className="grid grid-cols-1 gap-2">
         {opts.map(([key, text]) => {
           const isAns = want.includes(key);
@@ -304,7 +321,13 @@ function DummyPanel({ p, ch }) {
 // ---------------------------------------------------------------------------
 // 1問ぶんの画面
 // ---------------------------------------------------------------------------
-const initialState = { solved: {}, open: {}, exp: {}, active: null };
+const initialState = { solved: {}, open: {}, exp: {}, where: {}, active: null };
+
+// 語群（選択肢）のある空欄か。無ければ「タップした瞬間にその場へ答えを出す」空欄になる
+const chipsOf = (p, b) => {
+  const pool = getPool(p.pools, b.pool);
+  return pool ? [...new Set(poolVals(pool))] : null;
+};
 
 function ProblemB({ p, ch, mode, saved, onSave, onPrev, onNext, hasPrev, hasNext }) {
   const prog = useProgress();
@@ -312,73 +335,92 @@ function ProblemB({ p, ch, mode, saved, onSave, onPrev, onNext, hasPrev, hasNext
   const expl = useMemo(() => resolveExplanations(p), [p]);
   const [st, setSt] = useState(saved ?? initialState);
   const [shake, setShake] = useState(null);
-  const [reveal, setReveal] = useState(false);
   const patch = (fn) => setSt((s) => ({ ...s, ...fn(s) }));
   useEffect(() => { onSave(st); }, [st]); // eslint-disable-line react-hooks/exhaustive-deps
   const key = (id) => `${p.id}#${id}`;
   const units = unitKeys('B', p);
+  const hasChips = (b) => !!chipsOf(p, b)?.length;
+  // 同じ空欄IDが文中に2回出てくるとき、何回目の出現か（答え表示・判定・解説は、押した側の1か所に出す）
+  const occ = useMemo(() => {
+    const m = new Map();
+    const cnt = {};
+    walk([p.segments, p.figures], (o) => { if (o.type === 'blank') { cnt[o.id] = (cnt[o.id] ?? -1) + 1; m.set(o, cnt[o.id]); } });
+    return m;
+  }, [p]);
 
   // モードを切り替えたら、選択中の空欄は閉じる
-  useEffect(() => { patch(() => ({ active: null })); setReveal(false); }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { patch(() => ({ active: null })); }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const active = mode === 'quiz' ? st.active : null;
   const ab = blanks.find((b) => b.id === active) ?? null;
 
   useEffect(() => {
     if (!ab) return;
-    document.getElementById(`cap-${p.id}-${ab.id}`)?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+    document.getElementById(`cap-${p.id}-${ab.id}-0`)?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
   }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const nextAfter = (id, solved) => {
     const i = blanks.findIndex((b) => b.id === id);
     const order = [...blanks.slice(i + 1), ...blanks.slice(0, i)];
-    return order.find((b) => !solved[b.id])?.id ?? null;
+    return order.find((b) => !solved[b.id] && hasChips(b))?.id ?? null; // 自動で進むのは語群のある空欄だけ
   };
   const finish = (b, how) => {
     const solved = { ...st.solved, [b.id]: how };
     setSt((s) => ({ ...s, solved, active: nextAfter(b.id, solved) }));
-    setReveal(false);
   };
   const choose = (b, v) => {
     if (v === b.answer) { prog.answer(key(b.id), true); finish(b, 'ok'); } else { setShake(b.id); setTimeout(() => setShake(null), 400); }
   };
-  const judge = (b, ok) => { prog.answer(key(b.id), ok); finish(b, ok ? 'ok' : 'ng'); };
+  // 語群のない空欄：答えを見たあとの自己判定（押したときだけ記録する）
+  const judge = (b, ok) => { prog.answer(key(b.id), ok); patch((s) => ({ solved: { ...s.solved, [b.id]: ok ? 'ok' : 'ng' } })); };
   const peek = (b) => finish(b, 'peek');
 
-  const tapCap = (b) => {
+  const tapCap = (b, n = 0) => {
     if (mode === 'sheet') {
       const wasOpen = !!st.open[b.id];
-      patch((s) => ({ open: { ...s.open, [b.id]: !wasOpen } }));
+      patch((s) => ({ open: { ...s.open, [b.id]: !wasOpen }, where: { ...s.where, [b.id]: n } }));
       if (!wasOpen) prog.answer(key(b.id), true);
       return;
     }
-    if (st.solved[b.id]) toggleExp(b.id);
-    else { patch(() => ({ active: b.id })); setReveal(false); }
+    if (!hasChips(b)) {
+      // 語群なし：タップした瞬間に、その場に答えを出す（2回目以降のタップは解説の開閉）
+      if (!st.solved[b.id]) patch((s) => ({ solved: { ...s.solved, [b.id]: 'shown' }, where: { ...s.where, [b.id]: n } }));
+      else { patch((s) => ({ where: { ...s.where, [b.id]: n } })); toggleExp(b.id); }
+      return;
+    }
+    if (st.solved[b.id]) { patch((s) => ({ where: { ...s.where, [b.id]: n } })); toggleExp(b.id); } else patch(() => ({ active: b.id }));
   };
-  const toggleExp = (id) => patch((s) => ({ exp: { ...s.exp, [id]: !(s.exp[id] ?? true) } }));
+  // 解説は、押したときだけ開く（空欄を押しただけでは開かない）
+  const toggleExp = (id) => patch((s) => ({ exp: { ...s.exp, [id]: !(s.exp[id] ?? false) } }));
 
   const renderBlank = (s) => {
     const b = blanks.find((x) => x.id === s.id) ?? s;
     const k = key(b.id);
+    const n = occ.get(s) ?? 0;
+    const place = !hasChips(b);
     const state = mode === 'sheet' ? (st.open[b.id] ? 'open' : null) : st.solved[b.id];
     const nIds = noteIdsForText(b.answer, ch, p.id);
     const items = expl.byBlank[b.id];
+    const here = (st.where[b.id] ?? 0) === n;
     return (
       <Cap b={{ ...b, mark: s.mark }} text={b.answer} mode={mode} state={state} active={active === b.id} shaking={shake === b.id}
-        pinned={prog.mark[k] === 'pin'} hasExp={!!items?.length} expShown={st.exp[b.id] ?? true}
-        onTap={() => tapCap(b)} onToggleExp={() => toggleExp(b.id)} onPin={() => prog.pin(k, prog.mark[k] !== 'pin')}
-        noteIds={nIds} notes={ch.notes} first={blanks.find((x) => x.id === s.id) === s} expItems={items} capId={`cap-${p.id}-${b.id}`} />
+        inPlace={mode === 'sheet' || place} judge={mode === 'quiz' && place && here ? { onOk: () => judge(b, true), onNg: () => judge(b, false) } : null}
+        pinned={prog.mark[k] === 'pin'} hasExp={!!items?.length} expShown={st.exp[b.id] ?? false}
+        onTap={() => tapCap(b, n)} onToggleExp={() => { patch((x) => ({ where: { ...x.where, [b.id]: n } })); toggleExp(b.id); }} onPin={() => prog.pin(k, prog.mark[k] !== 'pin')}
+        noteIds={nIds} notes={ch.notes} boxHere={here} expItems={items} capId={`cap-${p.id}-${b.id}-${n}`} />
     );
   };
 
-  const reset = () => { setSt(initialState); setReveal(false); };
+  const reset = () => { setSt(initialState); };
   const allPinned = units.length > 0 && units.every((u) => prog.mark[u] === 'pin');
   const anyPin = units.some((u) => prog.mark[u] === 'pin');
   const done = isMastered('B', p, prog);
-  const pool = ab ? getPool(p.pools, ab.pool) : null;
-  const chips = ab && pool ? [...new Set(poolVals(pool))] : null;
+  const chips = ab ? chipsOf(p, ab) : null;
+  const anyChips = blanks.some(hasChips);
+  const anyPlace = blanks.some((b) => !hasChips(b));
 
   return (
+    <ProblemCtx.Provider value={p}>
     <RichCtx.Provider value={{ renderBlank, notes: ch.notes, ch, ownerId: p.id }}>
       <div className="mb-3 flex items-end justify-between gap-2">
         <div>
@@ -391,11 +433,15 @@ function ProblemB({ p, ch, mode, saved, onSave, onPrev, onNext, hasPrev, hasNext
         </div>
       </div>
 
-      <p className="mb-2 px-1 text-xs text-slate-500">
-        {mode === 'quiz'
-          ? '空欄をタップ → 下の選択肢から選びます。正解すると次の空欄へ自動で進みます。'
-          : '空欄をタップで答えを表示（もう一度タップで隠す）。開いた空欄の 📌 で要復習にできます。'}
-      </p>
+      {blanks.length > 0 && (
+        <p className="mb-2 px-1 text-xs text-slate-500">
+          {mode === 'quiz'
+            ? (anyChips && anyPlace ? '語群のある空欄は、タップして下の選択肢から選びます。語群のない空欄は、タップするとその場に答えが出ます（「合っていた／違った」で記録）。'
+              : anyPlace ? '空欄をタップすると、その場に答えが出ます。答えを見たあと「合っていた／違った」を押すと記録されます。'
+                : '空欄をタップ → 下の選択肢から選びます。正解すると次の空欄へ自動で進みます。')
+            : '空欄をタップで答えを表示（もう一度タップで隠す）。開いた空欄の 📌 で要復習にできます。'}
+        </p>
+      )}
 
       {p.segments.length > 0 && p.segments.some((s) => s.type !== 'text' || (s.value ?? '').trim()) && (
         <div className="rounded-2xl border border-slate-200/80 bg-white p-4 text-base leading-[2.3] text-slate-800 shadow-sm"><Rich v={p.segments} /></div>
@@ -419,7 +465,7 @@ function ProblemB({ p, ch, mode, saved, onSave, onPrev, onNext, hasPrev, hasNext
       </div>
 
       {/* 選択チップ：画面下のポップオーバー（本文の最後にこの分の余白を自動で入れる） */}
-      {mode === 'quiz' && ab && (
+      {mode === 'quiz' && ab && chips && (
         <BottomPanel>
           <div className="mb-2.5 flex items-center justify-between">
             <span className="flex items-center gap-1.5 text-sm font-extrabold text-indigo-600">
@@ -428,31 +474,16 @@ function ProblemB({ p, ch, mode, saved, onSave, onPrev, onNext, hasPrev, hasNext
             </span>
             <button type="button" onClick={() => patch(() => ({ active: null }))} className="min-h-9 px-2 text-sm font-semibold text-slate-400 active:text-slate-600">閉じる</button>
           </div>
-          {chips ? (
-            <>
-              <div className="flex flex-wrap gap-2">
-                {chips.map((c) => (
-                  <button key={c} type="button" onClick={() => choose(ab, c)} className="min-h-11 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2.5 text-sm font-bold text-indigo-900 transition-all active:scale-95 active:bg-indigo-100">{c}</button>
-                ))}
-              </div>
-              <button type="button" onClick={() => peek(ab)} className="mt-2 min-h-10 text-xs text-slate-500 underline decoration-dotted">わからないので答えを見る（誤答には記録しません）</button>
-            </>
-          ) : (
-            <div>
-              {ab.hint && <p className="mb-2 text-xs font-bold text-slate-500">ヒント：{ab.hint}</p>}
-              <button type="button" onClick={() => setReveal((v) => !v)} aria-label={reveal ? '答えを隠す' : '答えを見る'}
-                className={`mb-2 min-h-12 w-full rounded-xl px-3 py-3 text-center text-lg font-bold transition-all ${reveal ? 'bg-indigo-50 text-indigo-800' : 'bg-rose-500/90 text-white/90'}`}>
-                {reveal ? (ab.answer ?? '（解答なし）') : 'タップして答えを見る'}
-              </button>
-              <div className="grid grid-cols-2 gap-2">
-                <button type="button" onClick={() => judge(ab, true)} className="min-h-12 rounded-xl border border-emerald-300 bg-emerald-50 text-sm font-bold text-emerald-800 active:scale-95">✓ 合っていた</button>
-                <button type="button" onClick={() => judge(ab, false)} className="min-h-12 rounded-xl border border-rose-300 bg-rose-50 text-sm font-bold text-rose-800 active:scale-95">✗ 違った</button>
-              </div>
-            </div>
-          )}
+          <div className="flex flex-wrap gap-2">
+            {chips.map((c) => (
+              <button key={c} type="button" onClick={() => choose(ab, c)} className="min-h-11 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2.5 text-sm font-bold text-indigo-900 transition-all active:scale-95 active:bg-indigo-100">{c}</button>
+            ))}
+          </div>
+          <button type="button" onClick={() => peek(ab)} className="mt-2 min-h-10 text-xs text-slate-500 underline decoration-dotted">わからないので答えを見る（誤答には記録しません）</button>
         </BottomPanel>
       )}
     </RichCtx.Provider>
+    </ProblemCtx.Provider>
   );
 }
 

@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Lightbulb, Pin } from 'lucide-react';
 import { useNav } from '../lib/nav.js';
+import { UnderlineQuotes } from './Quote.jsx';
 
 // ---- 見出し・空表示 ----
 export function Empty({ message = '該当する問題がありません。' }) {
@@ -128,14 +129,17 @@ export function TagChips({ tags }) {
 
 // ---- 解説の箱（1件ずつ、対象のすぐ下に出す）----
 export function ExplainBox({ items, footer }) {
-  if (!items?.length) return null;
+  if (!items?.length && !footer) return null;
   return (
     <div className="animate-fade-in my-1.5 block rounded-xl border border-amber-200/80 bg-amber-50/70 p-2.5 text-sm leading-relaxed text-slate-800" role="note">
-      {items.map((e, i) => (
-        <p key={i} className={`flex gap-1.5 ${i ? 'mt-1.5' : ''}`}>
-          <span className="shrink-0">{e.kind === 'memo' ? '📝' : '💡'}</span>
-          <span className="whitespace-pre-line">{e.text}</span>
-        </p>
+      {(items ?? []).map((e, i) => (
+        <div key={i} className={i ? 'mt-1.5' : ''}>
+          <p className="flex gap-1.5">
+            <span className="shrink-0">{e.kind === 'memo' ? '📝' : '💡'}</span>
+            <span className="whitespace-pre-line">{e.text}</span>
+          </p>
+          <UnderlineQuotes text={e.text} className="ml-6 mt-1.5" />
+        </div>
       ))}
       {footer}
     </div>

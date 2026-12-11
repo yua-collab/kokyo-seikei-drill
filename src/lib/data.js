@@ -270,6 +270,9 @@ export function dummiesAskedIn(cItem) {
   return out;
 }
 
+// 章の短い呼び名：タイトルの先頭の「第2章」を使う。無ければ章番号（order）から「第N章」を作る
+export const chapterShort = (ch) => ch.title?.match(/^\s*(第\s*[0-9０-９一二三四五六七八九十]+\s*章)/)?.[1]?.replace(/\s/g, '') ?? `第${ch.order}章`;
+
 // ---- ひっかけ対比（trapSets） ----
 export const traps = chapters.flatMap((ch) => (ch.trapSets ?? []).map((t) => ({ ...t, ch })));
 export function trapsForNote(note) {

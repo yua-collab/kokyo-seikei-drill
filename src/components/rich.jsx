@@ -21,8 +21,14 @@ export function Rich({ v }) {
         if (s.type === 'keyword') {
           const text = s.value ?? s.content;
           if (s.mark) {
-            // 〔A〕のような記号：下の設問で答える目印
-            return <span key={i} className="mx-0.5 rounded-md bg-amber-100 px-1.5 py-0.5 font-bold text-amber-900">{text}</span>;
+            // 下線部(a)(b)(c)：下の設問が「下線部(a)」と言うので、本文側にも (a) の印を出す。
+            // 〔A〕のような記号（印の文字が本文にそのまま書かれているもの）は、印を重ねて出さない
+            const badge = text.includes(`〔${s.mark}〕`) ? null : `(${s.mark})`;
+            return (
+              <span key={i} data-underline-mark={s.mark} className="mx-0.5 rounded-md bg-amber-100 px-1.5 py-0.5 font-bold text-amber-900">
+                {badge && <span className="mr-0.5 align-baseline text-[10px] font-extrabold text-amber-700">{badge}</span>}{text}
+              </span>
+            );
           }
           const ids = noteIdsForText(text, ch, ownerId);
           if (!ids.length) return <span key={i} className="border-b-2 border-dashed border-slate-300 font-bold text-slate-900">{text}</span>;
