@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 415" width="560" height="415">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1 L 9 5 L 0 9 Z" fill="#000" />
+    </marker>
+  </defs>
+
+  <style>
+    text {
+      font-family: "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif;
+      fill: #000;
+      text-anchor: middle;
+    }
+    .box-rect {
+      fill: none;
+      stroke: #000;
+      stroke-width: 1.8;
+    }
+    .box-text {
+      font-size: 16px;
+      font-weight: bold;
+    }
+    .arrow-line {
+      fill: none;
+      stroke: #000;
+      stroke-width: 1.5;
+      marker-end: url(#arrow);
+    }
+    .label {
+      font-size: 13px;
+    }
+    .blank-rect {
+      fill: none;
+      stroke: #000;
+      stroke-width: 1.2;
+    }
+    .blank-text {
+      font-size: 13px;
+      font-weight: bold;
+    }
+  </style>
+
+  <!-- 経済主体ボックス -->
+  <rect class="box-rect" x="275" y="25" width="110" height="38" />
+  <text class="box-text" x="330" y="50">家計</text>
+
+  <rect class="box-rect" x="120" y="275" width="80" height="38" />
+  <text class="box-text" x="160" y="300">政府</text>
+
+  <rect class="box-rect" x="360" y="275" width="80" height="38" />
+  <text class="box-text" x="400" y="300">企業</text>
+
+  <!-- 矢印 -->
+  <!-- 政府 → 家計 -->
+  <path class="arrow-line" d="M 140 275 V 36 H 275" />
+  <!-- 家計 → 政府 -->
+  <path class="arrow-line" d="M 275 52 H 178 V 275" />
+  <!-- 家計 → 企業 -->
+  <path class="arrow-line" d="M 375 63 V 275" />
+  <!-- 企業 → 家計 -->
+  <path class="arrow-line" d="M 425 275 V 44 H 385" />
+  <!-- 企業 → 政府 -->
+  <path class="arrow-line" d="M 360 286 H 200" />
+  <!-- 政府 → 企業 -->
+  <path class="arrow-line" d="M 200 302 H 360" />
+
+  <!-- ラベル：政府 → 家計 -->
+  <text class="label" x="72" y="130">賃金</text>
+  <text class="label" x="72" y="150">社会保障給付</text>
+  <text class="label" x="72" y="170">公共サービス</text>
+  <rect class="blank-rect" x="62" y="179" width="20" height="20" />
+  <text class="blank-text" x="72" y="194">C</text>
+
+  <!-- ラベル：家計 → 政府 -->
+  <text class="label" x="210" y="145">労働力</text>
+  <rect class="blank-rect" x="200" y="154" width="20" height="20" />
+  <text class="blank-text" x="210" y="169">A</text>
+
+  <!-- ラベル：家計 → 企業 -->
+  <text class="label" x="306" y="120">労働力</text>
+  <text class="label" x="306" y="140">財・サービスの代金</text>
+  <rect class="blank-rect" x="296" y="149" width="20" height="20" />
+  <text class="blank-text" x="306" y="164">B</text>
+  <text class="label" x="306" y="187">土地</text>
+
+  <!-- ラベル：企業 → 家計 -->
+  <text class="label" x="485" y="130">賃金</text>
+  <text class="label" x="485" y="150">財・サービス</text>
+  <text class="label" x="485" y="170">配当・利子</text>
+  <text class="label" x="485" y="190">地代</text>
+
+  <!-- ラベル：企業 → 政府 -->
+  <text class="label" x="280" y="250">財・サービス</text>
+  <rect class="blank-rect" x="270" y="258" width="20" height="20" />
+  <text class="blank-text" x="280" y="273">A</text>
+
+  <!-- ラベル：政府 → 企業 -->
+  <text class="label" x="280" y="324">財・サービスの代金</text>
+  <text class="label" x="280" y="344">補助金</text>
+  <text class="label" x="280" y="364">公共サービス</text>
+  <rect class="blank-rect" x="270" y="373" width="20" height="20" />
+  <text class="blank-text" x="280" y="388">C</text>
+</svg>
