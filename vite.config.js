@@ -12,8 +12,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['apple-touch-icon.png'],
       manifest: {
-        name: '公共・政経 周回ワーク',
-        short_name: '公共ワーク',
+        name: '公共・政経ドリル',
+        short_name: '公共・政経ドリル',
         lang: 'ja',
         start_url: './',
         scope: './',
