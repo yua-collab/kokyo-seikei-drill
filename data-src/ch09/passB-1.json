@@ -848,12 +848,18 @@
         },
         {
           "answerKeys": [
-            "1"
+            "3"
           ],
           "label": "問1 オ",
           "pool": "p1",
           "prompt": "オ. 世界最初の社会保障法",
-          "type": "choice"
+          "type": "choice",
+          "review": [
+            {
+              "code": "answer_mismatch",
+              "note": "保存時にanswerKeysが[\"1\"]になっていたが、送られてきた元のJSONは[\"3\"]（アメリカ・世界最初の社会保障法）。元の通り[\"3\"]に直した。"
+            }
+          ]
         },
         {
           "answerKeys": [

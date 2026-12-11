@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 280" width="260" height="280" font-family="sans-serif" font-size="13" fill="#222">
+  <rect x="0" y="0" width="260" height="280" fill="#fff"/>
+  <!-- Hokkaido -->
+  <path d="M186,34 L196,48 L210,56 L216,66 L206,76 L194,74 L184,84 L174,80 L170,88 L164,86 L166,74 L174,66 L178,52 Z" fill="#eee" stroke="#333" stroke-width="1"/>
+  <!-- Northern Territories (4 islands) -->
+  <g fill="#333">
+    <path d="M214,62 L222,56 L224,58 L216,64 Z"/>
+    <path d="M225,52 L236,42 L239,45 L228,55 Z"/>
+    <circle cx="222" cy="68" r="2.2"/>
+    <circle cx="216" cy="70" r="1.6"/>
+  </g>
+  <!-- Honshu -->
+  <path d="M168,96 L176,98 L178,118 L172,140 L172,162 L160,174 L144,174 L132,182 L120,178 L108,180 L92,184 L80,192 L72,190 L78,180 L94,172 L114,166 L130,162 L138,148 L148,144 L156,134 L160,114 Z" fill="#eee" stroke="#333" stroke-width="1"/>
+  <!-- Oki Islands -->
+  <circle cx="101" cy="162" r="1.6" fill="#333"/>
+  <!-- Shikoku -->
+  <path d="M118,186 L124,192 L116,202 L104,198 L96,204 L94,194 L106,188 Z" fill="#eee" stroke="#333" stroke-width="1"/>
+  <!-- Kyushu -->
+  <path d="M74,194 L84,196 L88,208 L82,226 L74,228 L72,216 L66,210 L68,200 Z" fill="#eee" stroke="#333" stroke-width="1"/>
+  <!-- Nansei Islands / Okinawa -->
+  <g fill="#eee" stroke="#333" stroke-width="0.9">
+    <ellipse cx="64" cy="238" rx="3" ry="1.8" transform="rotate(-35 64 238)"/>
+    <ellipse cx="55" cy="248" rx="4.5" ry="2" transform="rotate(-40 55 248)"/>
+    <ellipse cx="44" cy="259" rx="2.5" ry="1.5" transform="rotate(-30 44 259)"/>
+    <ellipse cx="34" cy="264" rx="2.5" ry="1.5" transform="rotate(-25 34 264)"/>
+  </g>
+  <!-- Marker ア (Northern Territories) -->
+  <line x1="226" y1="62" x2="238" y2="80" stroke="#222" stroke-width="1"/>
+  <text x="234" y="96">ア</text>
+  <!-- Marker イ (Takeshima) -->
+  <circle cx="94" cy="144" r="3" fill="#fff" stroke="#222" stroke-width="1.2"/>
+  <line x1="89" y1="144" x2="74" y2="144" stroke="#222" stroke-width="1"/>
+  <text x="58" y="148">イ</text>
+  <!-- Marker ウ (Senkaku Islands) -->
+  <circle cx="24" cy="252" r="3" fill="#fff" stroke="#222" stroke-width="1.2"/>
+  <line x1="24" y1="248" x2="24" y2="232" stroke="#222" stroke-width="1"/>
+  <text x="18" y="226">ウ</text>
+</svg>
