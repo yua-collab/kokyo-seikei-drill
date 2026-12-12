@@ -401,10 +401,12 @@ function Choice({ p, ch, onNext, last, onRetry, endLabel }) {
   const [picked, setPicked] = useState(saved?.picked ?? null);
   const done = picked != null;
   const ex = p.explanations ?? {};
+  // 選択肢番号（1〜）で引けないキー（A・B・C、ア・イ・ウ など）は、各選択肢の下ではなく、一覧でまとめて出す
+  const nums = new Set(p.choices.map((c) => String(c.n)));
+  const extra = Object.entries(ex).filter(([k]) => k !== '_all' && !nums.has(k));
   return (
     <>
       <Head p={p} ch={ch} kindLabel={`${p.choices.length}択`} />
-      <div className="mt-3 rounded-xl border-2 border-indigo-200 bg-indigo-50 px-3 py-2.5 text-sm font-bold text-indigo-800">🔤 {p.choices.length}択で解く問題：選ぶと、すぐ下に解説が出ます。</div>
       <div className="mt-3 space-y-2.5">
         {p.choices.map((c) => {
           let cls = 'border-slate-200 bg-white';
@@ -425,6 +427,9 @@ function Choice({ p, ch, onNext, last, onRetry, endLabel }) {
           );
         })}
       </div>
+      {done && extra.length > 0 && (
+        <ul className="animate-fade-in mt-3 space-y-1.5" data-choice-extra>{extra.map(([k, t]) => <li key={k} className="flex gap-1.5 rounded-xl border border-amber-200/80 bg-amber-50/70 p-2.5 text-sm"><span>💡</span><span className="min-w-0 flex-1"><b>{k}</b>　<Prose text={t} /></span></li>)}</ul>
+      )}
       {done && ex._all && <p className="animate-fade-in mt-3 flex gap-1.5 rounded-xl border border-amber-200/80 bg-amber-50/70 p-3 text-sm leading-relaxed text-slate-800"><span>💡</span><span className="min-w-0 flex-1"><Prose text={ex._all} /></span></p>}
       {done && <Result ok={picked === p.correctChoice} />}
       {done && <After k={p.id} onNext={onNext} last={last} onRetry={onRetry} endLabel={endLabel} />}

@@ -59,9 +59,11 @@ export default function StageA({ list, activeId, setActiveId, shuffled, onShuffl
 
   if (!list.length) return <Empty message="STAGE A に表示できる問題がありません（絞り込みを確認してください）。" />;
 
-  const toggleReveal = (id) => {
+  // round2 の tapRow：1回目で答え → もう1タップで OK（習得済み）／もう一度で取り消し（答えは出したまま）
+  const tapRow = (id) => {
     setActiveId(id);
-    setRevealed((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else { n.add(id); setGlowId(id); } return n; });
+    if (!revealed.has(id)) { setRevealed((s) => new Set(s).add(id)); setGlowId(id); }
+    else prog.master(id, !mastered(id));
   };
 
   return (
@@ -70,8 +72,8 @@ export default function StageA({ list, activeId, setActiveId, shuffled, onShuffl
         <div className="no-scrollbar -mx-4 mb-3 flex gap-1.5 overflow-x-auto px-4 pb-1" role="radiogroup" aria-label="章で絞り込み">
           {[{ id: 'all', label: '全部', n: list.length }, ...chapterList.map((c) => ({ id: c.chapterId, label: chapterShort(c, local), n: list.filter((e) => e.ch.chapterId === c.chapterId).length }))].map((c) => (
             <button key={c.id} type="button" role="radio" aria-checked={chap === c.id} onClick={() => setChap(c.id)}
-              className={`min-h-10 shrink-0 rounded-full px-4 text-sm font-bold ${chap === c.id ? 'bg-indigo-600 text-white' : 'bg-white text-slate-700 ring-1 ring-slate-200'}`}>
-              {chap === c.id && '✓ '}{c.label}<span className={`ml-1 text-xs font-medium ${chap === c.id ? 'text-indigo-200' : 'text-slate-400'}`}>{c.n}</span>
+              className={`min-h-10 shrink-0 rounded-full px-4 text-sm font-bold ${chap === c.id ? 'bg-emerald-100 text-emerald-800 ring-1 ring-emerald-300' : 'bg-white text-slate-700 ring-1 ring-slate-200'}`}>
+              {chap === c.id && '✓ '}{c.label}<span className={`ml-1 text-xs font-medium ${chap === c.id ? 'text-emerald-600' : 'text-slate-400'}`}>{c.n}</span>
             </button>
           ))}
         </div>
@@ -100,7 +102,7 @@ export default function StageA({ list, activeId, setActiveId, shuffled, onShuffl
           actions={[['OKを省くをやめる', () => setHideOk(false)], ['ホームへ', goHome]]} />
       ) : mode === 'list' ? (
         <div className="space-y-2.5">
-          <p className="px-1 text-xs text-slate-500">💡 行をタップで答え表示 → 「OKにする」ボタンで習得済み　／　📌 で要復習</p>
+          <p className="px-1 text-xs text-slate-500">💡 1タップで答え表示 → もう1タップで「OK（習得済み）」　／　📌 で要復習</p>
           {view.map(({ item, ch }, i) => {
             const open = revealed.has(item.id);
             const ok = mastered(item.id);
@@ -108,8 +110,8 @@ export default function StageA({ list, activeId, setActiveId, shuffled, onShuffl
             const nids = noteIdsForItem(item, ch);
             return (
               <div key={item.id} id={`a-row-${item.id}`} data-term-row role="button" tabIndex={0} {...{ onPointerDown: guard.onPointerDown }}
-                onClick={(e) => { if (guard.ok(e)) toggleReveal(item.id); }}
-                onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggleReveal(item.id); } }}
+                onClick={(e) => { if (guard.ok(e)) tapRow(item.id); }}
+                onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); tapRow(item.id); } }}
                 className={`scroll-mt-40 cursor-pointer select-none rounded-2xl border p-4 transition-all ${ok ? 'border-emerald-200/70 bg-emerald-50/50 opacity-80' : pin ? 'border-amber-300 bg-amber-50/40 shadow-sm' : 'border-slate-200/80 bg-white shadow-sm'}`}>
                 <div className="mb-2 flex items-start justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -135,16 +137,12 @@ export default function StageA({ list, activeId, setActiveId, shuffled, onShuffl
                   </div>
                   {ok && <span className="flex items-center gap-1 px-1 text-xs font-bold text-emerald-600"><CheckCircle2 className="h-4 w-4" />OK</span>}
                 </div>
-                {open && (
-                  <div className="mt-2 animate-fade-in" onClick={(e) => e.stopPropagation()}>
-                    <OkButton ok={ok} onClick={() => prog.master(item.id, !ok)} />
-                    <ReviewFlags review={item.review} />
-                  </div>
-                )}
+                {open && !ok && <p className="mt-2 animate-fade-in text-xs text-slate-500">もう1タップで「OK（習得済み）」にします</p>}
+                {open && <div onClick={(e) => e.stopPropagation()}><ReviewFlags review={item.review} /></div>}
               </div>
             );
           })}
-          {onBatchEnd && <button type="button" data-batch-end onClick={onBatchEnd} className="mt-2 min-h-12 w-full rounded-2xl bg-emerald-600 text-sm font-bold text-white shadow-md shadow-emerald-200 active:scale-95">この回を終える ›</button>}
+          {onBatchEnd && <button type="button" data-batch-end onClick={onBatchEnd} className="mt-2 min-h-12 w-full rounded-2xl bg-emerald-500 text-sm font-bold text-white shadow-sm active:scale-95">この回を終える ›</button>}
         </div>
       ) : finished ? (
         <Done title="この範囲を終えました 🎉" sub={`OK ${okCount}／${inChap.length}問`}
@@ -156,16 +154,6 @@ export default function StageA({ list, activeId, setActiveId, shuffled, onShuffl
   );
 }
 
-function OkButton({ ok, onClick }) {
-  const guard = useTapGuard();
-  return (
-    <button type="button" data-ok-btn onPointerDown={guard.onPointerDown} onClick={(e) => { e.stopPropagation(); if (guard.ok(e)) onClick(); }}
-      className={`min-h-11 w-full rounded-xl text-sm font-bold active:scale-[0.98] ${ok ? 'border border-emerald-300 bg-white text-emerald-700' : 'bg-emerald-600 text-white shadow-sm'}`}>
-      {ok ? '✓ OK を取り消す' : '✓ OK（習得済み）にする'}
-    </button>
-  );
-}
-
 function Done({ title, sub, actions }) {
   return (
     <div className="animate-fade-in rounded-3xl border-2 border-emerald-200 bg-emerald-50 px-6 py-10 text-center" data-done>
@@ -173,7 +161,7 @@ function Done({ title, sub, actions }) {
       <p className="mt-1 text-sm text-emerald-700">{sub}</p>
       <div className="mt-5 flex flex-col gap-2">
         {actions.map(([label, fn], i) => (
-          <button key={label} type="button" onClick={fn} className={`min-h-12 rounded-xl text-sm font-bold active:scale-95 ${i === 0 ? 'bg-emerald-600 text-white' : 'border border-emerald-300 bg-white text-emerald-700'}`}>{label}</button>
+          <button key={label} type="button" onClick={fn} className={`min-h-12 rounded-xl text-sm font-bold active:scale-95 ${i === 0 ? 'bg-emerald-500 text-white' : 'border border-emerald-300 bg-white text-emerald-700'}`}>{label}</button>
         ))}
       </div>
     </div>

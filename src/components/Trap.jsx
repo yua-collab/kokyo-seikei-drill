@@ -27,7 +27,7 @@ function Prompt({ t, p, i, tone, onSolved, solved }) {
   };
   const pinned = prog.mark[k] === 'pin';
   return (
-    <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
+    <div className="border-b border-slate-200 pb-5 last:border-b-0">
       <div className="mb-3 flex items-start justify-between gap-2">
         <p className="text-base font-bold leading-relaxed text-slate-800"><span className="mr-1 text-indigo-600">Q{i + 1}</span><Prose text={p.q} /></p>
         <PinBtn small on={pinned} onClick={() => prog.pin(k, !pinned)} />
@@ -154,7 +154,7 @@ export default function Trap({ setId, onPick, tf, setTf, origin, onBack, local =
         })}
       </div>
 
-      <div className="space-y-3">
+      <div className="space-y-5">
         {t.prompts.map((p, i) => <Prompt key={p.key} t={t} p={p} i={i} tone={i} solved={solved(p)} onSolved={() => mark(p)} />)}
       </div>
     </div>

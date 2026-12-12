@@ -239,8 +239,8 @@ function BatchDone({ stage, size, total, seenN, ok, n, onNext, onRestart, onHome
       <p className="mt-1 text-sm text-emerald-700">この回の習得済み {ok}／{n}{UNIT_NAME[stage]}{remain > 0 ? `　／　残り${remain}${UNIT_NAME[stage]}` : ''}</p>
       <div className="mt-5 flex flex-col gap-2">
         {remain > 0
-          ? <button type="button" data-batch-next onClick={onNext} className={`${btn} bg-emerald-600 text-white shadow-md shadow-emerald-200`}>次の{Math.min(size, remain)}問へ ›</button>
-          : <button type="button" data-batch-restart onClick={onRestart} className={`${btn} bg-emerald-600 text-white shadow-md shadow-emerald-200`}>シャッフルし直して、もう一度</button>}
+          ? <button type="button" data-batch-next onClick={onNext} className={`${btn} bg-emerald-500 text-white shadow-sm`}>次の{Math.min(size, remain)}問へ ›</button>
+          : <button type="button" data-batch-restart onClick={onRestart} className={`${btn} bg-emerald-500 text-white shadow-sm`}>シャッフルし直して、もう一度</button>}
         <button type="button" onClick={onHome} className={`${btn} border border-emerald-300 bg-white text-emerald-700`}>ホームへ</button>
       </div>
     </div>

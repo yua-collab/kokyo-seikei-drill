@@ -115,7 +115,7 @@ export function Pills({ items, activeId, onPick, flush = false }) {
         prev = t.chapter?.id ?? prev;
         return (
           <Fragment key={t.id}>
-            {head && <span data-chapter-divider={t.chapter.id} className="ml-1 shrink-0 rounded-md bg-emerald-600 px-2 py-1.5 text-[11px] font-extrabold text-white first:ml-0">{t.chapter.label}</span>}
+            {head && <span data-chapter-divider={t.chapter.id} className="ml-1 shrink-0 rounded-md border border-emerald-200 bg-emerald-100 px-2 py-1.5 text-[11px] font-extrabold text-emerald-800 first:ml-0">{t.chapter.label}</span>}
             <button type="button" onClick={() => onPick(t.id)} aria-current={activeId === t.id}
               className={`flex shrink-0 items-center gap-1 rounded-full px-3 py-2 text-xs font-bold transition-all ${activeId === t.id ? 'bg-indigo-600 text-white shadow-sm' : 'border border-slate-200 bg-white text-slate-600 active:bg-slate-50'}`}>
               {t.done && <span className={activeId === t.id ? 'text-emerald-300' : 'text-emerald-600'} aria-label="解き終わり">✓</span>}

@@ -11,8 +11,8 @@ const TONE = { A: 'bg-sky-500', B: 'bg-indigo-600', C: 'bg-rose-500', T: 'bg-ind
 
 function Row({ badge, ch, title, pin, wrong, onOpen, onUnpin }) {
   return (
-    <li className="flex items-stretch gap-1.5">
-      <button type="button" onClick={onOpen} data-review-row className="flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-left active:bg-slate-50">
+    <li className="flex items-stretch">
+      <button type="button" onClick={onOpen} data-review-row className="flex min-h-12 min-w-0 flex-1 items-center gap-2 px-3 py-2 text-left active:bg-slate-50">
         <span className="shrink-0 rounded-md bg-emerald-100 px-1.5 py-0.5 text-[11px] font-bold text-emerald-700">{ch}</span>
         <span className="min-w-0 flex-1 text-sm font-bold leading-snug text-slate-800">{title}</span>
         <span className="flex shrink-0 gap-1 text-[11px] font-bold">
@@ -20,7 +20,7 @@ function Row({ badge, ch, title, pin, wrong, onOpen, onUnpin }) {
           {wrong > 0 && <span className="rounded-full bg-rose-100 px-1.5 py-0.5 text-rose-700">✕{wrong > 1 ? wrong : ''}</span>}
         </span>
       </button>
-      {onUnpin && <button type="button" onClick={onUnpin} aria-label="要復習から外す" className="grid w-11 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-400 active:bg-slate-50"><X className="h-4 w-4" /></button>}
+      {onUnpin && <button type="button" onClick={onUnpin} aria-label="要復習から外す" className="grid w-11 shrink-0 place-items-center text-slate-400 active:bg-slate-50"><X className="h-4 w-4" /></button>}
     </li>
   );
 }
@@ -42,7 +42,7 @@ export default function Review() {
       {STAGE_IDS.map((s) => w[s].length > 0 && (
         <section key={s} className="mb-5" data-review-stage={s}>
           <h3 className="mb-1.5 flex items-center gap-2 text-sm font-extrabold"><span className={`rounded-md px-2 py-0.5 text-xs text-white ${TONE[s]}`}>STAGE {s}</span>{STAGES[s].name}<span className="text-xs font-bold text-slate-400">{w[s].length}件</span></h3>
-          <ul className="space-y-1.5">
+          <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
             {w[s].map((e) => <Row key={e.id} ch={chapterShort(e.ch)} title={labelOf(s, e.item)} pin={e.pin} wrong={e.wrong} onOpen={() => jump(e.id)} onUnpin={e.pin ? () => unpinItem(e) : null} />)}
           </ul>
         </section>
@@ -50,7 +50,7 @@ export default function Review() {
       {w.T.length > 0 && (
         <section className="mb-5" data-review-stage="T">
           <h3 className="mb-1.5 flex items-center gap-2 text-sm font-extrabold"><span className={`rounded-md px-2 py-0.5 text-xs text-white ${TONE.T}`}>⚖ 対比</span>ひっかけ対比<span className="text-xs font-bold text-slate-400">{w.T.length}件</span></h3>
-          <ul className="space-y-1.5">
+          <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
             {w.T.map((e) => <Row key={e.key} ch={chapterShort(e.set.ch)} title={`${e.set.items.slice(0, 2).join('／')}：Q${e.idx + 1}`} pin={e.pinned ? 1 : 0} wrong={e.wrong ? 1 : 0} onOpen={() => openTrap(e.set.id)} onUnpin={e.pinned ? () => prog.pin(e.key, false) : null} />)}
           </ul>
         </section>

@@ -25,11 +25,11 @@ const countText = (stage, n) => `${n}問`;
 const STAGE_COLOR = { A: 'bg-sky-500', B: 'bg-indigo-600', C: 'bg-rose-500' };
 
 // ステージ1行（分野まとめ・タグの画面）：詳しい進捗はここだけに出す
-function StageRow({ stage, list, prog, onStart }) {
+function StageRow({ stage, list, prog, onStart, flat = false }) {
   const t = tally(list, stage, prog);
   const disabled = list.length === 0;
   return (
-    <button type="button" disabled={disabled} onClick={onStart} data-stage-row={stage} className="block w-full rounded-2xl border border-slate-200/80 bg-white px-4 py-3 text-left shadow-sm active:bg-slate-50 disabled:opacity-40">
+    <button type="button" disabled={disabled} onClick={onStart} data-stage-row={stage} className={`block w-full text-left active:bg-slate-50 disabled:opacity-40 ${flat ? 'px-1 py-3' : 'rounded-2xl border border-slate-200/80 bg-white px-4 py-3 shadow-sm'}`}>
       <div className="flex items-center justify-between gap-2">
         <span className="text-base font-bold"><span className={`mr-2 rounded-md px-2 py-0.5 text-xs text-white ${STAGE_COLOR[stage]}`}>STAGE {stage}</span>{STAGES[stage].name}</span>
         <span className="shrink-0 text-sm text-slate-600">{countText(stage, list.length)} ›</span>
@@ -43,7 +43,7 @@ function StageRow({ stage, list, prog, onStart }) {
 // 章ごとのカード：見出し1行＋STAGE A／B／C の3つのボタンを横に並べる（進捗は細いバーだけ）
 function ChapterCard({ ch, local, scope, prog, go }) {
   return (
-    <section className="rounded-2xl border border-slate-200/80 bg-white p-3 shadow-sm" data-chapter-card={ch.chapterId}>
+    <section className="px-1 py-3" data-chapter-card={ch.chapterId}>
       <h3 className="mb-2 text-sm font-extrabold leading-snug text-slate-800">{chapterName(ch, local)}</h3>
       <div className="grid grid-cols-3 gap-1.5">
         {STAGE_IDS.map((s) => {
@@ -51,7 +51,7 @@ function ChapterCard({ ch, local, scope, prog, go }) {
           const t = tally(list, s, prog);
           return (
             <button key={s} type="button" disabled={!list.length} data-stage-row={s} onClick={() => go({ name: 'stage', stage: s, scope })}
-              className="rounded-xl border border-slate-200 bg-slate-50 px-2 py-2 text-left active:bg-slate-100 disabled:opacity-40">
+              className="rounded-lg bg-slate-100/70 px-2 py-2 text-left active:bg-slate-200/70 disabled:opacity-40">
               <div className="flex items-center justify-between gap-1">
                 <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold text-white ${STAGE_COLOR[s]}`}>{s}</span>
                 <span className="text-xs font-bold text-slate-700">{list.length}問</span>
@@ -124,18 +124,22 @@ function SubjectBody({ sub, filter, prog }) {
   const chapterIds = chs.map((c) => c.chapterId);
   const scope = { chapterIds, filter, subject: sub };
   return (
-    <div className="space-y-2 px-1 pb-2 pt-2" data-subject-body={sub}>
+    <div className="border-t border-slate-100 px-3 pb-2" data-subject-body={sub}>
       {chs.length > 1 && (
-        <div className="space-y-2" data-group={`${sub}をまとめて`}>
-          <h3 className="px-1 text-sm font-extrabold text-slate-700">{sub}をまとめて</h3>
+        <div data-group={`${sub}をまとめて`}>
+          <h3 className="px-1 pb-1 pt-3 text-xs font-extrabold text-slate-500">{sub}をまとめて</h3>
+          <div className="divide-y divide-slate-100">
           {STAGE_IDS.map((s) => {
             const list = entries(s, scope, prog);
-            return <StageRow key={s} stage={s} prog={prog} list={list} onStart={() => (list.length > 10 ? setPick({ stage: s, total: list.length }) : go({ name: 'stage', stage: s, scope }))} />;
+            return <StageRow flat key={s} stage={s} prog={prog} list={list} onStart={() => (list.length > 10 ? setPick({ stage: s, total: list.length }) : go({ name: 'stage', stage: s, scope }))} />;
           })}
+          </div>
         </div>
       )}
-      <h3 className="px-1 pt-1 text-sm font-extrabold text-slate-700">章ごと</h3>
+      <h3 className="border-t border-slate-100 px-1 pb-0 pt-3 text-xs font-extrabold text-slate-500">章ごと</h3>
+      <div className="divide-y divide-slate-100">
       {chs.map((ch) => <ChapterCard key={ch.chapterId} ch={ch} local scope={{ chapterIds: [ch.chapterId], filter, subject: sub }} prog={prog} go={go} />)}
+      </div>
       {pick && (
         <CountPicker stage={pick.stage} total={pick.total} onCancel={() => setPick(null)}
           onPick={(n) => { setPick(null); go({ name: 'stage', stage: pick.stage, scope: n ? { ...scope, sample: n } : scope }); }} />
@@ -207,11 +211,11 @@ export default function Home() {
           const isOpen = open === t.id;
           const n = chaptersOfToggle(t.id).length;
           return (
-            <section key={t.id} className={`rounded-2xl border bg-white shadow-sm ${isOpen ? 'border-emerald-300' : 'border-slate-200/80'}`}>
+            <section key={t.id} className={`rounded-2xl border bg-white shadow-sm ${isOpen ? 'border-emerald-200' : 'border-slate-200/80'}`}>
               <button type="button" aria-expanded={isOpen} data-subject={t.id} onClick={() => setOpen(isOpen ? null : t.id)}
                 className="flex min-h-14 w-full items-center justify-between gap-2 px-4 text-left">
                 <span className="text-lg font-extrabold text-slate-900">{t.label}<span className="ml-2 text-xs font-bold text-slate-400">{n}章</span></span>
-                <ChevronRight className={`h-5 w-5 text-emerald-600 transition-transform ${isOpen ? 'rotate-90' : ''}`} />
+                <ChevronRight className={`h-5 w-5 text-emerald-500 transition-transform ${isOpen ? 'rotate-90' : ''}`} />
               </button>
               {isOpen && <SubjectBody sub={t.id} filter={filter} prog={prog} />}
             </section>
@@ -253,10 +257,10 @@ export function TagPage({ tag }) {
       <button type="button" onClick={back} className="h-11 text-sm text-indigo-600">‹ ホームへ</button>
       <h1 className="text-xl font-bold">#{tag}</h1>
       <p className="mt-1 text-sm text-slate-600">この人物・用語に関係する問題を、STAGE A・B・Cからまとめて復習します。</p>
-      <section className="mt-4 space-y-2">
+      <section className="mt-4 divide-y divide-slate-200 rounded-2xl bg-white px-3 ring-1 ring-slate-200">
         {STAGE_IDS.map((s) => {
           const list = entries(s, { tag }, prog);
-          return <StageRow key={s} stage={s} prog={prog} list={list} onStart={() => go({ name: 'stage', stage: s, scope: { tag } })} />;
+          return <StageRow flat key={s} stage={s} prog={prog} list={list} onStart={() => go({ name: 'stage', stage: s, scope: { tag } })} />;
         })}
       </section>
     </main>
