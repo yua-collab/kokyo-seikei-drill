@@ -76,19 +76,18 @@ function Cap({ b, text, mode, state, active, shaking, pinned, free, hasExp, expS
               </span>
             )}
           </button>
-          {/* 💡は答えを出す前から出す。押すと、知識シートがすぐ開く（解説文だけのときは、その場に解説文を出す） */}
-          {noteIds.map((id) => (
+          {/* 💡は1つだけ。解説があるときは、押すと解説の箱が開き、その中から知識シートも開ける。解説がなく知識シートだけのときは、押すとシートがすぐ開く */}
+          {hasExp ? (
+            <button type="button" aria-label="解説・知識を見る" data-bulb aria-expanded={expShown} onClick={onToggleExp}
+              className={`ml-0.5 grid h-8 w-8 place-items-center rounded-full text-amber-500 transition-colors active:bg-amber-100 ${expShown ? 'bg-amber-100' : ''}`}>
+              <Lightbulb className="h-4 w-4" />
+            </button>
+          ) : noteIds.map((id) => (
             <button key={id} type="button" aria-label={`${notes[id].title}の知識シートを開く`} data-bulb onClick={() => openNote(notes[id])}
               className="ml-0.5 grid h-8 w-8 place-items-center rounded-full text-amber-500 transition-colors active:bg-amber-100">
               <Lightbulb className="h-4 w-4" />
             </button>
           ))}
-          {hasExp && (
-            <button type="button" aria-label="解説を見る" data-bulb aria-expanded={expShown} onClick={onToggleExp}
-              className={`ml-0.5 grid h-8 w-8 place-items-center rounded-full text-amber-500 transition-colors active:bg-amber-100 ${expShown ? 'bg-amber-100' : ''}`}>
-              {noteIds.length ? <span className="text-sm leading-none">📝</span> : <Lightbulb className="h-4 w-4" />}
-            </button>
-          )}
           {mode === 'sheet' && showAnswer && (
             <button type="button" aria-pressed={pinned} aria-label={pinned ? '要復習を外す' : '要復習にピン留め'} onClick={onPin}
               className={`grid h-8 w-8 place-items-center rounded-full transition-colors ${pinned ? 'bg-amber-100 text-amber-600' : 'text-slate-300 active:bg-slate-100'}`}>
@@ -104,7 +103,16 @@ function Cap({ b, text, mode, state, active, shaking, pinned, free, hasExp, expS
           </span>
         )}
       </span>
-      {boxHere && expShown && hasExp && <ExplainBox items={expItems} />}
+      {boxHere && expShown && hasExp && (
+        <ExplainBox items={expItems}
+          footer={noteIds.length > 0 && (
+            <span className="mt-2 flex flex-wrap gap-1.5">{noteIds.map((id) => (
+              <button key={id} type="button" data-note-link onClick={() => openNote(notes[id])} className="inline-flex min-h-9 items-center gap-1 rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800 active:bg-amber-200">
+                <Lightbulb className="h-3.5 w-3.5" />{notes[id].title}
+              </button>
+            ))}</span>
+          )} />
+      )}
     </>
   );
 }
@@ -244,7 +252,7 @@ function ChoiceQ({ p, ch, q, k, ex }) {
       )}
       {multi && !done && tries > 0 && <p className="mt-2 text-center text-sm font-bold text-rose-600">❌ 組み合わせが違います。もう一度選び直せます</p>}
       {!done && (
-        <button type="button" onClick={peek} className="mt-2 min-h-10 w-full text-xs text-slate-500">わからないので答えを見る（誤答には記録しません）</button>
+        <button type="button" onClick={peek} data-peek className="mt-3 min-h-12 w-full rounded-xl border border-slate-300 bg-slate-100 px-3 py-2 text-sm font-bold text-slate-700 active:bg-slate-200">わからないので答えを見る<span className="block text-[11px] font-medium text-slate-500">（誤答には記録しません）</span></button>
       )}
       {done && (
         <div className="animate-fade-in mt-2 space-y-1.5">
@@ -498,7 +506,7 @@ function ProblemB({ p, ch, mode, saved, onSave, onPrev, onNext, onEnd, hasPrev, 
               : <button key={`${c}:${ci}`} type="button" onClick={() => choose(ab, c)} className="min-h-11 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2.5 text-sm font-bold text-indigo-900 transition-all active:scale-95 active:bg-indigo-100">{c}</button>
             ))}
           </div>
-          <button type="button" onClick={() => peek(ab)} className="mt-2 min-h-10 text-xs text-slate-500 underline decoration-dotted">わからないので答えを見る（誤答には記録しません）</button>
+          <button type="button" onClick={() => peek(ab)} data-peek className="mt-3 min-h-12 w-full rounded-xl border border-slate-300 bg-slate-100 px-3 py-2 text-sm font-bold text-slate-700 active:bg-slate-200">わからないので答えを見る<span className="block text-[11px] font-medium text-slate-500">（誤答には記録しません）</span></button>
         </BottomPanel>
       )}
     </RichCtx.Provider>

@@ -23,6 +23,7 @@ function Bar({ t }) {
 // 何の数かが分かるように：Aは「479問」、Bは「115問」（1セット＝1問）、Cは「246問」
 const countText = (stage, n) => `${n}問`;
 const STAGE_COLOR = { A: 'bg-sky-500', B: 'bg-indigo-600', C: 'bg-rose-500' };
+const STAGE_TEXT = { A: 'text-sky-600', B: 'text-indigo-600', C: 'text-rose-500' };
 
 // ステージ1行（分野まとめ・タグの画面）：詳しい進捗はここだけに出す
 function StageRow({ stage, list, prog, onStart, flat = false }) {
@@ -40,20 +41,20 @@ function StageRow({ stage, list, prog, onStart, flat = false }) {
   );
 }
 
-// 章ごとのカード：見出し1行＋STAGE A／B／C の3つのボタンを横に並べる（進捗は細いバーだけ）
+// 章ごと：見出し1行＋STAGE A／B／C を横に並べる（枠も背景もなし。細い縦線で区切り、進捗は細いバーだけ）
 function ChapterCard({ ch, local, scope, prog, go }) {
   return (
     <section className="px-1 py-3" data-chapter-card={ch.chapterId}>
-      <h3 className="mb-2 text-sm font-extrabold leading-snug text-slate-800">{chapterName(ch, local)}</h3>
-      <div className="grid grid-cols-3 gap-1.5">
+      <h3 className="mb-1.5 text-sm font-extrabold leading-snug text-slate-800">{chapterName(ch, local)}</h3>
+      <div className="grid grid-cols-3 divide-x divide-slate-200">
         {STAGE_IDS.map((s) => {
           const list = entries(s, scope, prog);
           const t = tally(list, s, prog);
           return (
             <button key={s} type="button" disabled={!list.length} data-stage-row={s} onClick={() => go({ name: 'stage', stage: s, scope })}
-              className="rounded-lg bg-slate-100/70 px-2 py-2 text-left active:bg-slate-200/70 disabled:opacity-40">
-              <div className="flex items-center justify-between gap-1">
-                <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold text-white ${STAGE_COLOR[s]}`}>{s}</span>
+              className="px-2.5 py-1.5 text-left active:bg-slate-100 disabled:opacity-40 first:pl-0">
+              <div className="flex items-baseline justify-between gap-1">
+                <span className={`text-xs font-extrabold ${STAGE_TEXT[s]}`}>{s}</span>
                 <span className="text-xs font-bold text-slate-700">{list.length}問</span>
               </div>
               <div className="mt-1.5"><Bar t={t} /></div>
@@ -124,7 +125,7 @@ function SubjectBody({ sub, filter, prog }) {
   const chapterIds = chs.map((c) => c.chapterId);
   const scope = { chapterIds, filter, subject: sub };
   return (
-    <div className="border-t border-slate-100 px-3 pb-2" data-subject-body={sub}>
+    <div className="border-t border-slate-100 bg-slate-50/60 px-4 pb-2" data-subject-body={sub}>
       {chs.length > 1 && (
         <div data-group={`${sub}をまとめて`}>
           <h3 className="px-1 pb-1 pt-3 text-xs font-extrabold text-slate-500">{sub}をまとめて</h3>
@@ -206,12 +207,12 @@ export default function Home() {
         </button>
       )}
 
-      <div className="mt-4 space-y-2" data-subject-accordion>
+      <div className="mt-4 divide-y divide-slate-200 border-y border-slate-200 bg-white" data-subject-accordion>
         {SUBJECT_TOGGLES.filter((t) => t.subjects).map((t) => {
           const isOpen = open === t.id;
           const n = chaptersOfToggle(t.id).length;
           return (
-            <section key={t.id} className={`rounded-2xl border bg-white shadow-sm ${isOpen ? 'border-emerald-200' : 'border-slate-200/80'}`}>
+            <section key={t.id}>
               <button type="button" aria-expanded={isOpen} data-subject={t.id} onClick={() => setOpen(isOpen ? null : t.id)}
                 className="flex min-h-14 w-full items-center justify-between gap-2 px-4 text-left">
                 <span className="text-lg font-extrabold text-slate-900">{t.label}<span className="ml-2 text-xs font-bold text-slate-400">{n}章</span></span>
