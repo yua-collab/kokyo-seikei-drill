@@ -87,17 +87,25 @@ export function entries(stage, scope = {}, prog) {
   return out;
 }
 
+// 1つの問題（STAGE B は1セット）の状態：誤答が1つでもあれば誤答／ピンが1つでもあれば要復習／すべて OK なら習得済み
+export function itemStatus(stage, item, prog) {
+  const ks = unitsOf(stage, item);
+  if (ks.some((k) => prog.wrong[k])) return 'wrong';
+  if (ks.some((k) => prog.mark[k] === 'pin')) return 'pin';
+  if (ks.every((k) => prog.mark[k] === 'ok')) return 'ok';
+  return 'none';
+}
+
+// 数える単位は、A＝用語1問、B＝セット1つ、C＝問題1問（記録そのものは小問ごとのまま）
 export function tally(list, stage, prog) {
-  let total = 0, ok = 0, pin = 0, wrong = 0;
+  let ok = 0, pin = 0, wrong = 0;
   for (const e of list) {
-    for (const k of unitsOf(stage, e.item)) {
-      total++;
-      if (prog.wrong[k]) wrong++;
-      else if (prog.mark[k] === 'pin') pin++;
-      else if (prog.mark[k] === 'ok') ok++;
-    }
+    const st = itemStatus(stage, e.item, prog);
+    if (st === 'wrong') wrong++;
+    else if (st === 'pin') pin++;
+    else if (st === 'ok') ok++;
   }
-  return { total, ok, pin, wrong };
+  return { total: list.length, ok, pin, wrong };
 }
 
 export function tagList() {
@@ -187,11 +195,11 @@ export const resolveList = (ids, order) => {
 
 // ---------------------------------------------------------------------------
 // 進捗の数え方（画面ぜんぶで同じ定義）
-//   習得済み＝✓OK を付けた「単位」の数。単位は STAGE A＝用語1問、STAGE B＝小問（空欄・設問）1つ、
+//   習得済み＝✓OK を付けた「単位」の数。単位は STAGE A＝用語1問、STAGE B＝セット1つ（小問がすべて OK なら習得済み）、
 //   STAGE C＝問題1問、ひっかけ対比＝設問1つ。分母は「いま見ている画面（ステージ・範囲）」の総数。
 //   記録そのもの（mark / wrong）は、ステップ2からの形のまま。
 // ---------------------------------------------------------------------------
-export const UNIT_NAME = { A: '用語', B: '小問', C: '問題', T: '設問' };
+export const UNIT_NAME = { A: '用語', B: '問', C: '問', T: '設問' };
 export const stageTally = (stage, scope, prog) => tally(entries(stage, scope, prog), stage, prog);
 
 // ---- 分野（公共・政治・経済） ----
@@ -319,8 +327,17 @@ export function dummiesAskedIn(cItem) {
   return out;
 }
 
-// 章の短い呼び名：タイトルの先頭の「第2章」を使う。無ければ章番号（order）から「第N章」を作る
-export const chapterShort = (ch) => ch.title?.match(/^\s*(第\s*[0-9０-９一二三四五六七八九十]+\s*章)/)?.[1]?.replace(/\s/g, '') ?? `第${ch.order}章`;
+// 分野の中での章番号（政治・経済・公共それぞれ 1 から）。表示だけに使う。章ID・順序・データは変えない
+const LOCAL_NO = new Map();
+{
+  const cnt = {};
+  for (const ch of chapters) { const sj = subjectOf(ch); cnt[sj] = (cnt[sj] ?? 0) + 1; LOCAL_NO.set(ch.chapterId, cnt[sj]); }
+}
+// 章の短い呼び名：タイトルの先頭の「第2章」を使う。無ければ章番号（order）から「第N章」を作る。
+// local=true のときは、分野の中で 1 から振り直した番号（第1章〜）で出す
+export const chapterShort = (ch, local = false) => (local && LOCAL_NO.has(ch.chapterId)
+  ? `第${LOCAL_NO.get(ch.chapterId)}章`
+  : ch.title?.match(/^\s*(第\s*[0-9０-９一二三四五六七八九十]+\s*章)/)?.[1]?.replace(/\s/g, '') ?? `第${ch.order}章`);
 
 // ---- ひっかけ対比（trapSets） ----
 export const traps = chapters.flatMap((ch) => (ch.trapSets ?? []).map((t) => ({ ...t, ch })));
@@ -363,7 +380,7 @@ export const trapTally = (views, prog) => {
 };
 
 // 章の名前：「第3章　日本国憲法と基本的人権」。タイトルの先頭の番号（「第2章」「2」など）は外して、章番号は chapterShort（order）にそろえる
-export const chapterName = (ch) => {
+export const chapterName = (ch, local = false) => {
   const rest = String(ch.title ?? '').replace(/^\s*(第\s*[0-9０-９一二三四五六七八九十]+\s*章|[0-9０-９]+)\s*/, '').trim();
-  return `${chapterShort(ch)} ${rest || ch.title}`;
+  return `${chapterShort(ch, local)} ${rest || ch.title}`;
 };

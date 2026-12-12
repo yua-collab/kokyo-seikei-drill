@@ -169,7 +169,7 @@ function Lightbox({ src, alt, onClose }) {
       <div className="min-h-0 flex-1 overflow-auto bg-white" style={{ touchAction: 'pan-x pan-y pinch-zoom' }} onClick={() => setZoom((z) => !z)}>
         <img src={src} alt={alt} data-lightbox-img className="block max-w-none bg-white" style={{ width: zoom ? '260%' : '100%', height: 'auto' }} />
       </div>
-      <button type="button" onClick={onClose} className="shrink-0 bg-slate-800 py-3.5 text-sm font-bold text-white active:bg-slate-700" style={{ paddingBottom: 'calc(0.875rem + env(safe-area-inset-bottom))' }}>閉じて元の画面に戻る</button>
+      <button type="button" onClick={onClose} className="shrink-0 bg-indigo-600 py-3.5 text-sm font-bold text-white active:bg-indigo-500" style={{ paddingBottom: 'calc(0.875rem + env(safe-area-inset-bottom))' }}>閉じて元の画面に戻る</button>
     </div>
   );
 }

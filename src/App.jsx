@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { ProgressProvider, useProgress } from './lib/store.jsx';
 import { NavCtx } from './lib/nav.js';
 import {
-  FILTERS, INDEX, UNIT_NAME, buildLists, chapterName, chapters, isMastered, resolveList, tally,
+  FILTERS, INDEX, STAGE_IDS, UNIT_NAME, buildLists, chapterName, chapters, entries, isMastered, resolveList, tally,
   traps, trapTally, trapViews, weakCount,
 } from './lib/data.js';
 import { loadPosition, savePosition } from './lib/position.js';
@@ -44,8 +44,27 @@ function Main() {
   const [focus, setFocus] = useState(null); // STAGE A：関連チップで飛んできた用語 { id, n }
   const [toast, setToast] = useState(null);
   const [note, setNote] = useState(null);
+  const [seen, setSeen] = useState({ A: [], B: [], C: [] }); // ランダム出題で、これまでに出た問題（被らない次の回分を選ぶため。進捗の記録とは別）
+  const [batchDone, setBatchDone] = useState(false);
 
-  const rebuild = (sc) => { setScope(sc); setIds(buildLists(sc, prog)); setOrder({ A: null, B: null, C: null }); setAChap('all'); };
+  const rebuild = (sc) => {
+    const built = buildLists(sc, prog);
+    setScope(sc); setIds(built); setOrder({ A: null, B: null, C: null }); setAChap('all'); setBatchDone(false);
+    setSeen(sc.sample ? { A: [...built.A], B: [...built.B], C: [...built.C] } : { A: [], B: [], C: [] });
+  };
+  // ランダム出題：前の回分と被らない次の回分へ（残りが1回分に満たなければ残り全部）。出し切っていれば、全体を入れ直す
+  const nextBatch = (s, restart = false) => {
+    const { sample, ...rest } = scope;
+    const done = new Set(restart ? [] : seen[s]);
+    const pool = entries(s, rest, prog).map((e) => e.item.id).filter((id) => !done.has(id));
+    if (!pool.length) return;
+    const pick = shuffled(pool).slice(0, sample);
+    setIds((x) => ({ ...x, [s]: pick }));
+    setOrder((o) => ({ ...o, [s]: null }));
+    setAct((a) => ({ ...a, [s]: pick[0] }));
+    setSeen((x) => ({ ...x, [s]: [...(restart ? [] : x[s]), ...pick] }));
+    setBatchDone(false); setAChap('all'); toTop();
+  };
   const base = useMemo(() => ({ A: resolveList(ids.A, order.A), B: resolveList(ids.B, order.B), C: resolveList(ids.C, order.C) }), [ids, order]);
   // 「要復習のみ」で入ったときは、STAGE A の一覧をピンの付け外しに合わせて即座に絞り直す
   const listA = useMemo(() => (scope.filter === 'weak' ? base.A.filter((e) => isWeakItem('A', e.item, prog)) : base.A), [base.A, scope.filter, prog]);
@@ -81,7 +100,7 @@ function Main() {
     jump: (id) => {
       const r = INDEX.get(id);
       if (!r) return;
-      setNote(null);
+      setNote(null); setBatchDone(false);
       rebuild({});
       setStage(r.stage); setAct((a) => ({ ...a, [r.stage]: id }));
       if (r.stage === 'A') setFocus({ id, n: Date.now() });
@@ -95,6 +114,9 @@ function Main() {
     },
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [prog.reset, view, stage, last]);
+
+  // 分野を選んで入ったときは、章番号を分野の中で 1 から振り直して表示する（全部のときは通し番号）
+  const local = ['政治', '経済', '公共'].includes(scope.subject);
 
   // ---- いま見ている範囲 ----
   const list = lists[stage];
@@ -137,7 +159,7 @@ function Main() {
     if (scope.tag) return filterName ?? '';
     const parts = [];
     const cid = stage === 'A' && aChap !== 'all' ? [aChap] : scope.chapterIds;
-    if (cid?.length === 1) parts.push(chapterName(chapters.find((c) => c.chapterId === cid[0])));
+    if (cid?.length === 1) parts.push(chapterName(chapters.find((c) => c.chapterId === cid[0]), local));
     else if (scope.subject && scope.subject !== '全部') parts.push(`${scope.subject}をまとめて`);
     else if (!cid) parts.push('すべての章');
     else parts.push(`${cid.length}章をまとめて`);
@@ -164,6 +186,7 @@ function Main() {
 
   const common = {
     list, activeId, setActiveId: (id) => setAct((a) => ({ ...a, [stage]: id })),
+    local, onBatchEnd: scope.sample ? () => setBatchDone(true) : null,
     shuffled: !!order[stage], onShuffle: () => shuffleStage(stage), onUnshuffle: () => unshuffle(stage),
   };
   const sheet = <Sheet note={note} onClose={() => setNote(null)} />;
@@ -184,20 +207,43 @@ function Main() {
       <div className="min-h-dvh">
         <Header title={headTitle} tag={view === 'work' ? scope.tag : null} onClearTag={clearTag}
           stage={view === 'work' ? stage : null} showTabs
-          onStage={(s) => { setStage(s); setView('work'); toTop(); }}
+          onStage={(s) => { setStage(s); setView('work'); setBatchDone(false); toTop(); }}
           onWeak={() => nav.openReview()} weakActive={view === 'review'} weak={weakN}
           progress={view === 'review' ? null : progress} onHome={() => setView('home')} />
         <main className="mx-auto max-w-lg px-4 pb-24 pt-4">
-          {view === 'trap' && <Trap setId={trapId} onPick={setTrapId} tf={tf} setTf={setTf} origin={trapOrigin} onBack={backFromTrap} />}
+          {view === 'trap' && <Trap local={tf.subject !== '全部'} setId={trapId} onPick={setTrapId} tf={tf} setTf={setTf} origin={trapOrigin} onBack={backFromTrap} />}
           {view === 'review' && <Review />}
-          {view === 'work' && stage === 'A' && <StageA {...common} chap={aChap} setChap={setAChap} focus={focus} consumeFocus={() => setFocus(null)} />}
-          {view === 'work' && stage === 'B' && <StageB {...common} />}
-          {view === 'work' && stage === 'C' && <StageC {...common} />}
+          {view === 'work' && batchDone && scope.sample && (
+            <BatchDone stage={stage} size={scope.sample} total={entries(stage, { ...scope, sample: undefined }, prog).length}
+              seenN={seen[stage].length} ok={rangeTally(rangeEntries, stage, prog).ok} n={rangeEntries.length}
+              onNext={() => nextBatch(stage)} onRestart={() => nextBatch(stage, true)} onHome={() => setView('home')} />
+          )}
+          {view === 'work' && !(batchDone && scope.sample) && stage === 'A' && <StageA {...common} chap={aChap} setChap={setAChap} focus={focus} consumeFocus={() => setFocus(null)} />}
+          {view === 'work' && !(batchDone && scope.sample) && stage === 'B' && <StageB {...common} />}
+          {view === 'work' && !(batchDone && scope.sample) && stage === 'C' && <StageC {...common} />}
         </main>
       </div>
       {sheet}
       {toastEl(toast)}
     </NavCtx.Provider>
+  );
+}
+
+// ランダム出題：1回分を解き終わったときの画面。「次へ」で、これまでに出ていない問題の次の回分へ
+function BatchDone({ stage, size, total, seenN, ok, n, onNext, onRestart, onHome }) {
+  const remain = Math.max(0, total - seenN);
+  const btn = 'min-h-12 rounded-xl text-sm font-bold active:scale-95';
+  return (
+    <div className="animate-fade-in rounded-3xl border-2 border-emerald-200 bg-emerald-50 px-6 py-10 text-center" data-done data-batch-done>
+      <p className="text-xl font-extrabold text-emerald-800">{remain > 0 ? `この${n}問を終えました 🎉` : 'すべて解き終わりました 🎉'}</p>
+      <p className="mt-1 text-sm text-emerald-700">この回の習得済み {ok}／{n}{UNIT_NAME[stage]}{remain > 0 ? `　／　残り${remain}${UNIT_NAME[stage]}` : ''}</p>
+      <div className="mt-5 flex flex-col gap-2">
+        {remain > 0
+          ? <button type="button" data-batch-next onClick={onNext} className={`${btn} bg-emerald-600 text-white shadow-md shadow-emerald-200`}>次の{Math.min(size, remain)}問へ ›</button>
+          : <button type="button" data-batch-restart onClick={onRestart} className={`${btn} bg-emerald-600 text-white shadow-md shadow-emerald-200`}>シャッフルし直して、もう一度</button>}
+        <button type="button" onClick={onHome} className={`${btn} border border-emerald-300 bg-white text-emerald-700`}>ホームへ</button>
+      </div>
+    </div>
   );
 }
 

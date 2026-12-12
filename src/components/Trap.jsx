@@ -68,7 +68,7 @@ const SUBJECT_ORDER = ['公共', '政治', '経済'];
 // ひっかけ対比：分野 → 章 の2段で絞り込む。
 //   「全部」の章では、複数の章に同じペアがあるときは1件にまとめて（属する章をバッジで併記）、重複して並べない。
 //   章を選んだときは、その章のセットをそのまま出す。数えているもの：セット＝用語の組、設問＝その中の問い
-export default function Trap({ setId, onPick, tf, setTf, origin, onBack }) {
+export default function Trap({ setId, onPick, tf, setTf, origin, onBack, local = false }) {
   const subjects = useMemo(() => {
     const present = new Set(chapters.filter((c) => (c.trapSets ?? []).length).map(subjectOf));
     return SUBJECT_ORDER.filter((x) => present.has(x));
@@ -90,7 +90,7 @@ export default function Trap({ setId, onPick, tf, setTf, origin, onBack }) {
   const idx = views.indexOf(t);
 
   const pills = views.map((x) => ({
-    id: x.id, label: x.items.slice(0, 2).join('／'), sub: x.chs.map(chapterShort).join('・'),
+    id: x.id, label: x.items.slice(0, 2).join('／'), sub: x.chs.map((c) => chapterShort(c, local)).join('・'),
     done: x.prompts.every((p) => solvedMap[p.key]),
   }));
   const pickSubject = (sub) => {
@@ -114,7 +114,7 @@ export default function Trap({ setId, onPick, tf, setTf, origin, onBack }) {
   return (
     <div className="pb-10">
       {origin && (
-        <button type="button" onClick={onBack} data-trap-back className="mb-2 inline-flex min-h-10 items-center gap-1 rounded-full bg-white px-3 text-xs font-bold text-indigo-700 ring-1 ring-indigo-200 active:bg-indigo-50">
+        <button type="button" onClick={onBack} data-trap-back className="mb-2 inline-flex min-h-10 items-center gap-1 rounded-full bg-white px-3 text-xs font-bold text-indigo-700 ring-1 ring-slate-200 active:bg-indigo-50">
           <ChevronLeft className="h-4 w-4" />{origin.label}
         </button>
       )}
@@ -125,7 +125,7 @@ export default function Trap({ setId, onPick, tf, setTf, origin, onBack }) {
       {chapterList.length > 1 && (
         <div className="no-scrollbar -mx-4 mb-2 flex gap-1.5 overflow-x-auto px-4 pb-1" role="radiogroup" aria-label="章で絞り込み">
           {chip(tf.chapter === 'all', () => pickChapter('all'), tf.subject === '全部' ? '全章' : `${tf.subject}の全章`, trapViews({ chapterIds: chapterList.map((c) => c.chapterId), merge: true }).length, 'radio')}
-          {chapterList.map((c) => <React.Fragment key={c.chapterId}>{chip(tf.chapter === c.chapterId, () => pickChapter(c.chapterId), chapterShort(c), (c.trapSets ?? []).length, 'radio')}</React.Fragment>)}
+          {chapterList.map((c) => <React.Fragment key={c.chapterId}>{chip(tf.chapter === c.chapterId, () => pickChapter(c.chapterId), chapterShort(c, local), (c.trapSets ?? []).length, 'radio')}</React.Fragment>)}
         </div>
       )}
       <Pills items={pills} activeId={t.id} onPick={onPick} />
@@ -134,8 +134,8 @@ export default function Trap({ setId, onPick, tf, setTf, origin, onBack }) {
       <p className="mb-1.5 flex flex-wrap items-center gap-1.5 text-xs" data-trap-chapter={t.chs.map((c) => c.chapterId).join(',')}>
         {t.chs.map((c) => (
           <span key={c.chapterId} className="inline-flex min-w-0 items-center gap-1">
-            <span className="shrink-0 rounded-full bg-slate-200 px-2 py-0.5 font-bold text-slate-700">{chapterShort(c)}</span>
-            <span className="truncate text-slate-500">{chapterName(c).replace(chapterShort(c), '').trim()}</span>
+            <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 font-bold text-emerald-700">{chapterShort(c, local)}</span>
+            <span className="truncate text-slate-500">{chapterName(c, local).replace(chapterShort(c, local), '').trim()}</span>
           </span>
         ))}
       </p>

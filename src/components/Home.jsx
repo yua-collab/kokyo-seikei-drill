@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
-import { BookOpen, Pin, Search } from 'lucide-react';
+import { BookOpen, ChevronRight, Dices, Pin, Search } from 'lucide-react';
 import { useProgress } from '../lib/store.jsx';
 import { useNav } from '../lib/nav.js';
 import { ConfirmDialog } from './ui.jsx';
 import { clearAllCAns } from '../lib/cstore.js';
 import {
-  INDEX, SUBJECT_TOGGLES, refTitle, STAGES, STAGE_IDS, UNIT_NAME, FILTERS, chapterName, chaptersOfToggle, entries, subjectOf,
+  INDEX, SUBJECT_TOGGLES, refTitle, STAGES, STAGE_IDS, UNIT_NAME, FILTERS, chapterName, chapters, chaptersOfToggle, entries,
   tagList, tally, trapCount, trapTally, trapViews, weakCount,
 } from '../lib/data.js';
 
@@ -20,25 +20,53 @@ function Bar({ t }) {
   );
 }
 
-// 何の数かが分かるように：Bは「115セット（小問1333）」、AとCは「479問」「246問」
-const countText = (stage, n, t) => (stage === 'B' ? `${n}セット（小問${t.total}）` : `${n}問`);
+// 何の数かが分かるように：Aは「479問」、Bは「115問」（1セット＝1問）、Cは「246問」
+const countText = (stage, n) => `${n}問`;
+const STAGE_COLOR = { A: 'bg-sky-500', B: 'bg-indigo-600', C: 'bg-rose-500' };
 
+// ステージ1行（分野まとめ・タグの画面）：詳しい進捗はここだけに出す
 function StageRow({ stage, list, prog, onStart }) {
   const t = tally(list, stage, prog);
   const disabled = list.length === 0;
   return (
-    <button type="button" disabled={disabled} onClick={onStart} data-stage-row={stage} className="block w-full rounded-2xl border border-slate-200/80 bg-white px-4 py-3.5 text-left shadow-sm active:bg-slate-50 disabled:opacity-40">
+    <button type="button" disabled={disabled} onClick={onStart} data-stage-row={stage} className="block w-full rounded-2xl border border-slate-200/80 bg-white px-4 py-3 text-left shadow-sm active:bg-slate-50 disabled:opacity-40">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-base font-bold"><span className={`mr-2 rounded-md px-2 py-0.5 text-xs text-white ${{ A: 'bg-sky-500', B: 'bg-indigo-600', C: 'bg-rose-500' }[stage]}`}>STAGE {stage}</span>{STAGES[stage].name}</span>
-        <span className="shrink-0 text-sm text-slate-600">{countText(stage, list.length, t)} ›</span>
+        <span className="text-base font-bold"><span className={`mr-2 rounded-md px-2 py-0.5 text-xs text-white ${STAGE_COLOR[stage]}`}>STAGE {stage}</span>{STAGES[stage].name}</span>
+        <span className="shrink-0 text-sm text-slate-600">{countText(stage, list.length)} ›</span>
       </div>
       <div className="mt-2"><Bar t={t} /></div>
-      <div className="mt-1 text-xs text-slate-600">✓OK {t.ok}／📌要復習 {t.pin}／✕誤答 {t.wrong}（全{t.total}{UNIT_NAME[stage]}）</div>
+      <div className="mt-1 text-xs text-slate-600">✓OK {t.ok}／📌{t.pin}／✕{t.wrong}（全{t.total}{UNIT_NAME[stage]}）</div>
     </button>
   );
 }
 
-// 章をまたいで全体を解くとき：問題数を選んで、ランダムに出す
+// 章ごとのカード：見出し1行＋STAGE A／B／C の3つのボタンを横に並べる（進捗は細いバーだけ）
+function ChapterCard({ ch, local, scope, prog, go }) {
+  return (
+    <section className="rounded-2xl border border-slate-200/80 bg-white p-3 shadow-sm" data-chapter-card={ch.chapterId}>
+      <h3 className="mb-2 text-sm font-extrabold leading-snug text-slate-800">{chapterName(ch, local)}</h3>
+      <div className="grid grid-cols-3 gap-1.5">
+        {STAGE_IDS.map((s) => {
+          const list = entries(s, scope, prog);
+          const t = tally(list, s, prog);
+          return (
+            <button key={s} type="button" disabled={!list.length} data-stage-row={s} onClick={() => go({ name: 'stage', stage: s, scope })}
+              className="rounded-xl border border-slate-200 bg-slate-50 px-2 py-2 text-left active:bg-slate-100 disabled:opacity-40">
+              <div className="flex items-center justify-between gap-1">
+                <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold text-white ${STAGE_COLOR[s]}`}>{s}</span>
+                <span className="text-xs font-bold text-slate-700">{list.length}問</span>
+              </div>
+              <div className="mt-1.5"><Bar t={t} /></div>
+              <div className="mt-1 text-[10px] font-semibold text-emerald-700">{t.ok > 0 ? `✓${t.ok}` : '\u00A0'}{t.wrong > 0 && <span className="ml-1 text-rose-600">✕{t.wrong}</span>}</div>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+// 問題数を選んで、ランダムに出す。「全部」だけはランダムにせず、順番どおり
 function CountPicker({ stage, total, onPick, onCancel }) {
   const opts = [10, 20, 30, 50].filter((n) => n < total);
   return (
@@ -46,7 +74,7 @@ function CountPicker({ stage, total, onPick, onCancel }) {
       <div aria-hidden className="absolute inset-0" onClick={onCancel} />
       <div className="animate-slide-up relative w-full max-w-lg rounded-t-3xl bg-white p-5 shadow-2xl" style={{ paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom))' }}>
         <h3 className="text-lg font-extrabold">STAGE {stage}：何問解く？</h3>
-        <p className="mt-1 text-xs leading-relaxed text-slate-500">章をまたいで、選んだ数だけランダムに選び、ランダムな順で出します。</p>
+        <p className="mt-1 text-xs leading-relaxed text-slate-500">選んだ数だけランダムに出します。解き終わったら「次へ」で、被らない次の回へ進めます。</p>
         <div className="mt-4 grid grid-cols-3 gap-2">
           {opts.map((n) => <button key={n} type="button" data-pick-count={n} onClick={() => onPick(n)} className="min-h-12 rounded-xl bg-indigo-50 text-base font-extrabold text-indigo-700 active:bg-indigo-100">{n}問</button>)}
           <button type="button" data-pick-count="all" onClick={() => onPick(null)} className="min-h-12 rounded-xl border border-slate-200 text-sm font-bold text-slate-700 active:bg-slate-50">全部（{total}問）<span className="block text-[10px] font-medium text-slate-400">順番どおり</span></button>
@@ -57,53 +85,89 @@ function CountPicker({ stage, total, onPick, onCancel }) {
   );
 }
 
-// multi：複数の章をまとめる行（「すべての章をまとめて」など）。ここだけ問題数を選ぶ
-export function Group({ title, chapterIds, filter, subject, prog, multi = false, badge }) {
+// 全体ランダム出題：ステージを選ぶ → 問題数を選ぶ
+function RandomAll({ filter, prog, go, onClose }) {
+  const [pick, setPick] = useState(null);
+  const scope = { filter, subject: '全部' };
+  if (pick) {
+    return <CountPicker stage={pick.stage} total={pick.total} onCancel={onClose}
+      onPick={(n) => { onClose(); go({ name: 'stage', stage: pick.stage, scope: n ? { ...scope, sample: n } : scope }); }} />;
+  }
+  return (
+    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-900/50" role="dialog" aria-modal="true" aria-label="ステージを選ぶ">
+      <div aria-hidden className="absolute inset-0" onClick={onClose} />
+      <div className="animate-slide-up relative w-full max-w-lg rounded-t-3xl bg-white p-5 shadow-2xl" style={{ paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom))' }}>
+        <h3 className="text-lg font-extrabold">全体ランダム出題：どのステージ？</h3>
+        <div className="mt-3 space-y-2">
+          {STAGE_IDS.map((s) => {
+            const n = entries(s, scope, prog).length;
+            return (
+              <button key={s} type="button" disabled={!n} data-random-stage={s} onClick={() => setPick({ stage: s, total: n })}
+                className="flex min-h-12 w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-4 text-left active:bg-slate-50 disabled:opacity-40">
+                <span className="font-bold"><span className={`mr-2 rounded-md px-2 py-0.5 text-xs text-white ${STAGE_COLOR[s]}`}>STAGE {s}</span>{STAGES[s].name}</span>
+                <span className="text-sm text-slate-600">{n}問 ›</span>
+              </button>
+            );
+          })}
+        </div>
+        <button type="button" onClick={onClose} className="mt-3 min-h-11 w-full rounded-xl text-sm font-bold text-slate-500 active:bg-slate-100">キャンセル</button>
+      </div>
+    </div>
+  );
+}
+
+// 開いた分野の中身：分野まとめの STAGE A／B／C（問題数を選ぶ）と、各章のカード
+function SubjectBody({ sub, filter, prog }) {
   const { go } = useNav();
   const [pick, setPick] = useState(null);
-  const scope = { chapterIds, filter, subject };
+  const chs = chaptersOfToggle(sub);
+  const chapterIds = chs.map((c) => c.chapterId);
+  const scope = { chapterIds, filter, subject: sub };
   return (
-    <section className="mt-4 space-y-2.5" data-group={title}>
-      <h2 className="px-1 text-lg font-extrabold">{badge && <span className="mr-1.5 rounded-md bg-slate-100 px-1.5 py-0.5 align-middle text-[11px] font-bold text-slate-500">{badge}</span>}{title}</h2>
-      {STAGE_IDS.map((s) => {
-        const list = entries(s, scope, prog);
-        return (
-          <StageRow key={s} stage={s} prog={prog} list={list}
-            onStart={() => (multi && list.length > 10 ? setPick({ stage: s, total: list.length }) : go({ name: 'stage', stage: s, scope }))} />
-        );
-      })}
+    <div className="space-y-2 px-1 pb-2 pt-2" data-subject-body={sub}>
+      {chs.length > 1 && (
+        <div className="space-y-2" data-group={`${sub}をまとめて`}>
+          <h3 className="px-1 text-sm font-extrabold text-slate-700">{sub}をまとめて</h3>
+          {STAGE_IDS.map((s) => {
+            const list = entries(s, scope, prog);
+            return <StageRow key={s} stage={s} prog={prog} list={list} onStart={() => (list.length > 10 ? setPick({ stage: s, total: list.length }) : go({ name: 'stage', stage: s, scope }))} />;
+          })}
+        </div>
+      )}
+      <h3 className="px-1 pt-1 text-sm font-extrabold text-slate-700">章ごと</h3>
+      {chs.map((ch) => <ChapterCard key={ch.chapterId} ch={ch} local scope={{ chapterIds: [ch.chapterId], filter, subject: sub }} prog={prog} go={go} />)}
       {pick && (
         <CountPicker stage={pick.stage} total={pick.total} onCancel={() => setPick(null)}
           onPick={(n) => { setPick(null); go({ name: 'stage', stage: pick.stage, scope: n ? { ...scope, sample: n } : scope }); }} />
       )}
-    </section>
+    </div>
   );
 }
 
 export default function Home() {
   const prog = useProgress();
   const { go, openTrap, openReview, resume, last } = useNav();
-  const [toggle, setToggle] = useState('全部');
+  const [open, setOpen] = useState(null); // 開いている分野（一度に1つ。初期は全部閉じ）
   const [filter, setFilter] = useState('all');
   const [q, setQ] = useState('');
   const [confirmReset, setConfirmReset] = useState(false);
+  const [randomAll, setRandomAll] = useState(false);
   const tags = useMemo(tagList, []);
   const shown = tags.filter((t) => t.tag.includes(q)).slice(0, q ? 60 : 30);
 
-  const chs = chaptersOfToggle(toggle);
-  const chapterIds = toggle === '全部' ? undefined : chs.map((c) => c.chapterId);
+  const chs = open ? chaptersOfToggle(open) : chapters;
+  const chapterIds = open ? chs.map((c) => c.chapterId) : undefined;
   const views = trapViews({ chapterIds, merge: true });
   const tt = trapTally(views, prog);
   const lastRec = last ? INDEX.get(last) : null;
-  const lastInSel = lastRec && (toggle === '全部' || chs.some((c) => c.chapterId === lastRec.ch.chapterId));
+  const lastInSel = lastRec && (!open || chs.some((c) => c.chapterId === lastRec.ch.chapterId));
   const resumeStage = lastInSel ? lastRec.stage : 'B';
   const weakN = weakCount(prog);
-  const subjectName = toggle === '全部' ? 'すべての章' : toggle;
 
   return (
     <main className="mx-auto max-w-lg px-4 pb-16 pt-5">
       <h1 className="flex items-center gap-2 text-xl font-extrabold"><BookOpen className="text-indigo-600" />共通テスト「公共」最速周回ワーク</h1>
-      <p className="mt-1 text-[11px] leading-relaxed text-slate-500">習得済み＝✓OKを付けた数。A＝用語1問、B＝小問（空欄・設問）1つ、C＝問題1問、ひっかけ対比＝設問1つ。分母は、その画面の範囲の総数です。</p>
+      <p className="mt-1 text-[11px] leading-relaxed text-slate-500">習得済み＝✓OKの数。A＝用語1つ、B＝セット1つ、C＝問題1問、ひっかけ＝設問1つ。</p>
 
       <button type="button" disabled={chs.length === 0} data-resume onClick={() => resume(lastInSel ? last : null, chapterIds)}
         className="mt-3 min-h-12 w-full rounded-2xl bg-indigo-600 px-3 text-sm font-bold text-white shadow-md shadow-indigo-200 active:scale-95 disabled:opacity-40">
@@ -115,12 +179,10 @@ export default function Home() {
         <span className="flex items-center gap-1.5"><Pin className="h-4 w-4" />要復習の一覧（{weakN}件）</span><span>›</span>
       </button>
 
-      <div className="mt-4 grid grid-cols-4 gap-1.5 rounded-2xl bg-slate-100 p-1" role="radiogroup" aria-label="分野">
-        {SUBJECT_TOGGLES.map((t) => (
-          <button key={t.id} type="button" role="radio" aria-checked={toggle === t.id} onClick={() => setToggle(t.id)}
-            className={`min-h-11 rounded-xl text-sm font-extrabold ${toggle === t.id ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-500'}`}>{t.label}</button>
-        ))}
-      </div>
+      <button type="button" onClick={() => setRandomAll(true)} data-random-all className="mt-2 flex min-h-11 w-full items-center justify-between rounded-2xl border border-emerald-300 bg-emerald-50 px-4 text-sm font-bold text-emerald-800 active:bg-emerald-100">
+        <span className="flex items-center gap-1.5"><Dices className="h-4 w-4" />全部（全体ランダム出題）</span><span>›</span>
+      </button>
+      {randomAll && <RandomAll filter={filter} prog={prog} go={go} onClose={() => setRandomAll(false)} />}
 
       <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1" role="radiogroup" aria-label="絞り込み">
         {FILTERS.map((f) => (
@@ -132,16 +194,30 @@ export default function Home() {
       </div>
 
       {views.length > 0 && (
-        <button type="button" onClick={() => openTrap(null, { subject: toggle === '公共' || toggle === '経済' || toggle === '政治' ? toggle : '全部' })}
-          className="mt-4 flex w-full items-center justify-between rounded-2xl border-2 border-indigo-200 bg-white px-4 py-3.5 text-left active:bg-indigo-50">
-          <span><span className="block font-bold text-indigo-700">⚖ ひっかけ対比</span><span className="text-xs text-slate-500">似た用語を並べて、違いをタップで確かめる（{views.length}セット・設問{trapCount(views)}、正解{tt.ok}）</span></span>
-          <span className="text-indigo-500">›</span>
+        <button type="button" onClick={() => openTrap(null, { subject: open ?? '全部' })}
+          className="mt-3 flex w-full items-center justify-between gap-3 rounded-2xl border-2 border-indigo-200 bg-white px-4 py-3 text-left active:bg-indigo-50">
+          <span className="min-w-0"><span className="block font-bold text-indigo-700">⚖ ひっかけ対比</span>
+            <span className="text-xs text-slate-500">似た用語を並べて違いを確かめる（<span className="whitespace-nowrap">{views.length}セット</span>・<span className="whitespace-nowrap">設問{trapCount(views)}</span>・<span className="whitespace-nowrap">正解{tt.ok}</span>）</span></span>
+          <span className="shrink-0 text-indigo-500">›</span>
         </button>
       )}
 
-      {chs.length === 0 && <p className="mt-8 rounded-2xl bg-white p-6 text-center text-slate-500 ring-1 ring-slate-200">この分野の章はまだないよ。</p>}
-      {chs.length > 1 && <Group multi title={toggle === '全部' ? 'すべての章をまとめて' : `${subjectName}をまとめて`} chapterIds={chapterIds} subject={toggle} filter={filter} prog={prog} />}
-      {chs.map((ch) => <Group key={ch.chapterId} title={chapterName(ch)} badge={subjectOf(ch)} chapterIds={[ch.chapterId]} filter={filter} prog={prog} />)}
+      <div className="mt-4 space-y-2" data-subject-accordion>
+        {SUBJECT_TOGGLES.filter((t) => t.subjects).map((t) => {
+          const isOpen = open === t.id;
+          const n = chaptersOfToggle(t.id).length;
+          return (
+            <section key={t.id} className={`rounded-2xl border bg-white shadow-sm ${isOpen ? 'border-emerald-300' : 'border-slate-200/80'}`}>
+              <button type="button" aria-expanded={isOpen} data-subject={t.id} onClick={() => setOpen(isOpen ? null : t.id)}
+                className="flex min-h-14 w-full items-center justify-between gap-2 px-4 text-left">
+                <span className="text-lg font-extrabold text-slate-900">{t.label}<span className="ml-2 text-xs font-bold text-slate-400">{n}章</span></span>
+                <ChevronRight className={`h-5 w-5 text-emerald-600 transition-transform ${isOpen ? 'rotate-90' : ''}`} />
+              </button>
+              {isOpen && <SubjectBody sub={t.id} filter={filter} prog={prog} />}
+            </section>
+          );
+        })}
+      </div>
 
       <section className="mt-6">
         <h2 className="font-bold">タグで総ざらい</h2>

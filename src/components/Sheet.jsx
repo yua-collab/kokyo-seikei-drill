@@ -27,7 +27,7 @@ export default function Sheet({ note, onClose }) {
   const traps = trapsForNote(note);
   const chip = (id) => (
     <button key={id} type="button" onClick={() => jump(id)} data-related-chip={id}
-      className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-2 text-xs font-bold ${INDEX.get(id).stage === 'C' ? 'border-indigo-600 bg-indigo-600 text-white active:bg-indigo-700' : 'border-indigo-200 bg-indigo-50 text-indigo-800 active:bg-indigo-100'}`}>
+      className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-2 text-xs font-bold ${INDEX.get(id).stage === 'C' ? 'border-indigo-600 bg-indigo-600 text-white active:bg-indigo-500' : 'border-indigo-200 bg-indigo-50 text-indigo-800 active:bg-indigo-100'}`}>
       {INDEX.get(id).stage === 'C' && '🔥 '}{refTitle(id)}
     </button>
   );

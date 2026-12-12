@@ -1,11 +1,11 @@
 import { useMemo, useRef, useState } from 'react';
-import { ChevronRight, Lightbulb, Pin, RotateCcw, Shuffle, Undo2 } from 'lucide-react';
+import { ChevronRight, Lightbulb, Pin, RotateCcw } from 'lucide-react';
 import { useProgress } from '../lib/store.jsx';
 import { useNav } from '../lib/nav.js';
 import { blanksOf, bLabel, cLabel, chapterShort, dummiesAskedIn, dummyTitle, isMastered, noteIdsForChoice, INDEX } from '../lib/data.js';
 import { clearCAns, getCAns, setCAns } from '../lib/cstore.js';
 import { circ, getPool, isObj, lab, poolVals } from '../lib/util.js';
-import { Empty, NoteBtn, Pills, PinBtn, Prose, ReviewFlags, TagChips } from './ui.jsx';
+import { Empty, NoteBtn, Pills, PinBtn, Prose, ReviewFlags, ShuffleBtns, TagChips } from './ui.jsx';
 import { Figure } from './Figures.jsx';
 import { Rich, RichCtx } from './rich.jsx';
 import { UnderlineQuotes } from './Quote.jsx';
@@ -39,17 +39,16 @@ function Head({ p, ch, kindLabel }) {
   const notes = Object.values(ch.notes ?? {}).filter((n) => (n.relatedIds ?? []).includes(p.id));
   return (
     <>
-      <div className="mb-2 flex items-start justify-between gap-2">
+      <div className="mb-1 flex items-start justify-between gap-2">
       <div className="flex flex-wrap items-center gap-1.5">
-        <span data-chapter-badge className="rounded-md bg-slate-700 px-2 py-1 text-[11px] font-bold text-white">{chapterShort(ch)}</span>
         {src && <span className="rounded-full bg-indigo-600 px-3 py-1 text-xs font-bold text-white">{src}</span>}
         <span className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-bold text-indigo-700">{cLabel(p)}</span>
-        {kindLabel && <span className="rounded-full bg-slate-200 px-2.5 py-1 text-xs font-bold text-slate-700">{kindLabel}</span>}
+        {kindLabel && <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-600">{kindLabel}</span>}
       </div>
       <PinBtn on={pinned} onClick={() => prog.pin(p.id, !pinned)} label={pinned ? '要復習を外す' : '要復習にピン留め'} />
       </div>
       <div className="text-xs text-slate-400">{p.sectionTitle}{p.page != null && `　ワーク p.${p.page}`}</div>
-      <div className="mt-2 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
+      <div className="mt-1.5 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
         <p className="text-base font-bold leading-relaxed text-slate-900"><Prose text={p.prompt} /></p>
         <UnderlineQuotes text={p.prompt} p={p} />
       </div>
@@ -71,14 +70,14 @@ function Head({ p, ch, kindLabel }) {
 }
 
 // ---- 答え合わせ後の「要復習」「次の問題」（画面下に固定せず、本文の続きに置く）----
-function After({ k, onNext, last, onRetry }) {
+function After({ k, onNext, last, onRetry, endLabel }) {
   const prog = useProgress();
   const pinned = prog.mark[k] === 'pin';
   return (
     <div className="animate-fade-in mt-5 grid grid-cols-2 gap-3">
       <button type="button" aria-pressed={pinned} onClick={() => prog.pin(k, !pinned)}
         className={`flex min-h-12 items-center justify-center gap-1.5 rounded-2xl border text-sm font-bold active:scale-95 ${pinned ? 'border-amber-300 bg-amber-100 text-amber-900' : 'border-amber-200 bg-amber-50 text-amber-700'}`}><Pin className="h-4 w-4" />{pinned ? '要復習にした' : '要復習にする'}</button>
-      <button type="button" disabled={last} onClick={onNext} className="flex min-h-12 items-center justify-center gap-1 rounded-2xl bg-indigo-600 text-sm font-bold text-white shadow-md shadow-indigo-200 active:scale-95 disabled:opacity-30">次の問題<ChevronRight className="h-4 w-4" /></button>
+      <button type="button" disabled={last} data-next-or-end onClick={onNext} className="flex min-h-12 items-center justify-center gap-1 rounded-2xl bg-indigo-600 text-sm font-bold text-white shadow-md shadow-indigo-200 active:scale-95 disabled:opacity-30">{endLabel ?? '次の問題'}<ChevronRight className="h-4 w-4" /></button>
       {onRetry && <button type="button" data-retry onClick={onRetry} className="col-span-2 flex min-h-11 items-center justify-center gap-1.5 rounded-2xl border border-slate-200 bg-white text-sm font-bold text-slate-600 active:bg-slate-50"><RotateCcw className="h-4 w-4" />解き直す（選択と解説をリセット）</button>}
     </div>
   );
@@ -88,12 +87,13 @@ const Result = ({ ok }) => (
   <p className={`animate-fade-in mt-3 rounded-xl p-3 text-center font-bold ${ok ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'}`}>{ok ? '⭕ 正解！' : '❌ 不正解'}</p>
 );
 
+// 答え方の切替（割り当て／本番マーク）。ここだけ小さめ
 function Seg({ value, set, items, label }) {
   return (
-    <div role="radiogroup" aria-label={label} className="mt-3 grid gap-1 rounded-xl bg-slate-200/70 p-1" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
+    <div role="radiogroup" aria-label={label} className="mt-2 inline-flex gap-0.5 rounded-lg bg-slate-200/70 p-0.5">
       {items.map(([v, t, icon]) => (
         <button key={v} type="button" role="radio" aria-checked={value === v} onClick={() => set(v)}
-          className={`flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-bold transition-all ${value === v ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-600'}`}>{icon}{t}</button>
+          className={`flex min-h-8 items-center justify-center gap-1 rounded-md px-2.5 text-[11px] font-bold transition-all ${value === v ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-600'}`}>{icon}{t}</button>
       ))}
     </div>
   );
@@ -127,9 +127,9 @@ function ModeSwitch({ mark, setMark, p }) {
   return (
     <>
       <Seg label="答え方" value={mark ? 'mark' : 'direct'} set={(v) => setMark(v === 'mark')} items={[
-        ['direct', '直接割り当て（最速）'], ['mark', `本番 ①〜${circ(p.markOptions.length)}マーク`],
+        ['direct', '割り当て'], ['mark', `本番 ①〜${circ(p.markOptions.length)}マーク`],
       ]} />
-      <p className="mt-1.5 px-1 text-[11px] text-slate-500">{mark ? '「直接割り当て（最速）」を押すと、元の画面に戻れます。' : '共テ本番と同じ ①〜 のマーク形式で答えたいときは右のボタン。'}</p>
+      <p className="mt-1 px-1 text-[11px] text-slate-500">{mark ? '「割り当て」を押すと、元の画面に戻れます。' : '共テ本番と同じ ①〜 のマーク形式で答えたいときは右のボタン。'}</p>
     </>
   );
 }
@@ -168,7 +168,7 @@ function InlineText({ c, showFix }) {
   return <>{out}</>;
 }
 
-function ErrorCorrection({ p, ch, onNext, last, onRetry }) {
+function ErrorCorrection({ p, ch, onNext, last, onRetry, endLabel }) {
   const prog = useProgress();
   const saved = getCAns(p.id);
   const labels = askLabels(p.prompt);
@@ -225,7 +225,7 @@ function ErrorCorrection({ p, ch, onNext, last, onRetry }) {
       </div>
 
       {done && <Result ok={ok} />}
-      {done && <After k={p.id} onNext={onNext} last={last} onRetry={onRetry} />}
+      {done && <After k={p.id} onNext={onNext} last={last} onRetry={onRetry} endLabel={endLabel} />}
     </>
   );
 }
@@ -235,7 +235,7 @@ function ErrorCorrection({ p, ch, onNext, last, onRetry }) {
 // ---------------------------------------------------------------------------
 const toMap = (v, keys) => (isObj(v) ? v : Array.isArray(v) && v.length === keys.length ? Object.fromEntries(keys.map((k, i) => [k, v[i]])) : null);
 
-function Matching({ p, ch, onNext, last, onRetry }) {
+function Matching({ p, ch, onNext, last, onRetry, endLabel }) {
   const prog = useProgress();
   const keys = p.items.map((i) => i.key);
   const canon = (x) => p.targets.find((t) => t.key === x || t.label === x)?.key ?? x;
@@ -318,7 +318,7 @@ function Matching({ p, ch, onNext, last, onRetry }) {
         </>
       )}
       {judged && <Result ok={ok} />}
-      {judged && <After k={p.id} onNext={onNext} last={last} onRetry={onRetry} />}
+      {judged && <After k={p.id} onNext={onNext} last={last} onRetry={onRetry} endLabel={endLabel} />}
     </>
   );
 }
@@ -326,7 +326,7 @@ function Matching({ p, ch, onNext, last, onRetry }) {
 // ---------------------------------------------------------------------------
 // 空欄の組み合わせ（cloze_combo）
 // ---------------------------------------------------------------------------
-function Cloze({ p, ch, onNext, last, onRetry }) {
+function Cloze({ p, ch, onNext, last, onRetry, endLabel }) {
   const prog = useProgress();
   const blanks = useMemo(() => blanksOf(p), [p]);
   const saved = getCAns(p.id);
@@ -386,7 +386,7 @@ function Cloze({ p, ch, onNext, last, onRetry }) {
       {/* 全体の解説（"_all"）は、「_all」という見出しを付けずに出す */}
       {judged && p.explanations?._all && <p className="animate-fade-in mt-2 flex gap-1.5 rounded-xl border border-amber-200/80 bg-amber-50/70 p-3 text-sm leading-relaxed text-slate-800"><span>💡</span><span className="min-w-0 flex-1"><Prose text={p.explanations._all} /></span></p>}
       {judged && <Result ok={ok} />}
-      {judged && <After k={p.id} onNext={onNext} last={last} onRetry={onRetry} />}
+      {judged && <After k={p.id} onNext={onNext} last={last} onRetry={onRetry} endLabel={endLabel} />}
     </>
   );
 }
@@ -394,7 +394,7 @@ function Cloze({ p, ch, onNext, last, onRetry }) {
 // ---------------------------------------------------------------------------
 // 4択（choice）：選ぶと、その場で各選択肢の下に1件ずつ解説
 // ---------------------------------------------------------------------------
-function Choice({ p, ch, onNext, last, onRetry }) {
+function Choice({ p, ch, onNext, last, onRetry, endLabel }) {
   const prog = useProgress();
   const saved = getCAns(p.id);
   const labels = askLabels(p.prompt);
@@ -427,12 +427,12 @@ function Choice({ p, ch, onNext, last, onRetry }) {
       </div>
       {done && ex._all && <p className="animate-fade-in mt-3 flex gap-1.5 rounded-xl border border-amber-200/80 bg-amber-50/70 p-3 text-sm leading-relaxed text-slate-800"><span>💡</span><span className="min-w-0 flex-1"><Prose text={ex._all} /></span></p>}
       {done && <Result ok={picked === p.correctChoice} />}
-      {done && <After k={p.id} onNext={onNext} last={last} onRetry={onRetry} />}
+      {done && <After k={p.id} onNext={onNext} last={last} onRetry={onRetry} endLabel={endLabel} />}
     </>
   );
 }
 
-function UnsupportedC({ p, ch, onNext, last, onRetry }) {
+function UnsupportedC({ p, ch, onNext, last, onRetry, endLabel }) {
   const prog = useProgress();
   const saved = getCAns(p.id);
   const [show, setShow] = useState(!!saved?.show);
@@ -452,7 +452,7 @@ function UnsupportedC({ p, ch, onNext, last, onRetry }) {
             <button type="button" onClick={() => prog.answer(p.id, true)} className="min-h-12 rounded-xl bg-emerald-600 font-bold text-white">✓ 合っていた</button>
             <button type="button" onClick={() => prog.answer(p.id, false)} className="min-h-12 rounded-xl bg-rose-600 font-bold text-white">✗ 違った</button>
           </div>
-          <After k={p.id} onNext={onNext} last={last} onRetry={onRetry} />
+          <After k={p.id} onNext={onNext} last={last} onRetry={onRetry} endLabel={endLabel} />
         </>
       )}
     </>
@@ -461,7 +461,7 @@ function UnsupportedC({ p, ch, onNext, last, onRetry }) {
 
 const VIEWS = { error_correction: ErrorCorrection, matching: Matching, cloze_combo: Cloze, choice: Choice, unsupported: UnsupportedC };
 
-export default function StageC({ list, activeId, setActiveId, shuffled, onShuffle, onUnshuffle }) {
+export default function StageC({ list, activeId, setActiveId, shuffled, onShuffle, onUnshuffle, local, onBatchEnd }) {
   const prog = useProgress();
   const [tries, setTries] = useState({}); // 「解き直す」を押した回数（問題ごと）。画面をまっさらにするために使う
   if (!list.length) return <Empty message="STAGE C に表示できる問題がありません（要復習フィルタや絞り込みを確認してください）。" />;
@@ -469,16 +469,15 @@ export default function StageC({ list, activeId, setActiveId, shuffled, onShuffl
   const { item, ch } = list[i];
   const go = (d) => { setActiveId(list[Math.min(list.length - 1, Math.max(0, i + d))].item.id); window.scrollTo?.({ top: 0, behavior: 'auto' }); };
   const View = VIEWS[item.type] ?? UnsupportedC;
-  const pills = list.map((e) => ({ id: e.item.id, label: cLabel(e.item), chapter: { id: e.ch.chapterId, label: chapterShort(e.ch) }, done: isMastered('C', e.item, prog), paper: e.item.type === 'unsupported' }));
+  const pills = list.map((e) => ({ id: e.item.id, label: cLabel(e.item), chapter: { id: e.ch.chapterId, label: chapterShort(e.ch, local) }, done: isMastered('C', e.item, prog), paper: e.item.type === 'unsupported' }));
   const retry = () => { clearCAns(item.id); setTries((t) => ({ ...t, [item.id]: (t[item.id] ?? 0) + 1 })); window.scrollTo?.({ top: 0, behavior: 'auto' }); };
   return (
     <div className="pb-8">
-      <Pills items={pills} activeId={item.id} onPick={(id) => { setActiveId(id); window.scrollTo?.({ top: 0, behavior: 'auto' }); }} />
-      <div className="mb-3 flex justify-end gap-1.5">
-        <button type="button" onClick={onShuffle} className="flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 active:bg-slate-50"><Shuffle className="h-3.5 w-3.5" />シャッフル</button>
-        {shuffled && <button type="button" onClick={onUnshuffle} className="flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 active:bg-slate-50"><Undo2 className="h-3.5 w-3.5" />元の順</button>}
+      <div className="flex items-start gap-1.5">
+        <Pills flush items={pills} activeId={item.id} onPick={(id) => { setActiveId(id); window.scrollTo?.({ top: 0, behavior: 'auto' }); }} />
+        <ShuffleBtns shuffled={shuffled} onShuffle={onShuffle} onUnshuffle={onUnshuffle} />
       </div>
-      <View key={`${item.id}:${tries[item.id] ?? 0}`} p={item} ch={ch} onNext={() => go(1)} last={i === list.length - 1} onRetry={retry} />
+      <View key={`${item.id}:${tries[item.id] ?? 0}`} p={item} ch={ch} onNext={() => (i === list.length - 1 && onBatchEnd ? onBatchEnd() : go(1))} last={i === list.length - 1 && !onBatchEnd} endLabel={i === list.length - 1 && onBatchEnd ? 'この回を終える' : undefined} onRetry={retry} />
       <ReviewFlags review={item.review} />
       <TagChips tags={item.tags} />
     </div>

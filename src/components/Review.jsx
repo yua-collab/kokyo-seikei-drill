@@ -7,16 +7,16 @@ import { STAGES, STAGE_IDS, aLabel, bLabel, cLabel, chapterShort, weakSummary } 
 // 行をタップするとその問題・用語へ飛ぶ。📌を外すと、その場で一覧から消える（誤答の記録は残る）
 const labelOf = (stage, item) =>
   stage === 'A' ? `${aLabel(item)} ${item.answer ?? ''}` : stage === 'B' ? `${bLabel(item)} ${item.title ?? ''}` : `${cLabel(item)} ${item.source?.label ?? ''}`;
-const TONE = { A: 'bg-sky-500', B: 'bg-indigo-600', C: 'bg-rose-500', T: 'bg-slate-700' };
+const TONE = { A: 'bg-sky-500', B: 'bg-indigo-600', C: 'bg-rose-500', T: 'bg-indigo-600' };
 
 function Row({ badge, ch, title, pin, wrong, onOpen, onUnpin }) {
   return (
     <li className="flex items-stretch gap-1.5">
       <button type="button" onClick={onOpen} data-review-row className="flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-left active:bg-slate-50">
-        <span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-bold text-slate-600">{ch}</span>
+        <span className="shrink-0 rounded-md bg-emerald-100 px-1.5 py-0.5 text-[11px] font-bold text-emerald-700">{ch}</span>
         <span className="min-w-0 flex-1 text-sm font-bold leading-snug text-slate-800">{title}</span>
         <span className="flex shrink-0 gap-1 text-[11px] font-bold">
-          {pin > 0 && <span className="rounded-full bg-yellow-100 px-1.5 py-0.5 text-yellow-800">📌{pin > 1 ? pin : ''}</span>}
+          {pin > 0 && <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-amber-800">📌{pin > 1 ? pin : ''}</span>}
           {wrong > 0 && <span className="rounded-full bg-rose-100 px-1.5 py-0.5 text-rose-700">✕{wrong > 1 ? wrong : ''}</span>}
         </span>
       </button>

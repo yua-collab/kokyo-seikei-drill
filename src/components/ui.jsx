@@ -1,5 +1,5 @@
 import { Fragment, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Lightbulb, Pin } from 'lucide-react';
+import { Lightbulb, Pin, Shuffle, Undo2 } from 'lucide-react';
 import { useNav } from '../lib/nav.js';
 import { sentencesOf } from '../lib/segments.js';
 import { UnderlineQuotes } from './Quote.jsx';
@@ -97,7 +97,7 @@ export function Seg({ value, set, items, label }) {
 // items: [{ id, label, sub?, done?, paper?, chapter?: { id, label } }]
 // 章が2つ以上にまたがるときは、章が変わるところに章の見出し（「第3章」）を入れる。
 // 選んだピルを見える位置へ寄せるときは、このバーの中だけを横に動かす（ページ全体は動かさない）
-export function Pills({ items, activeId, onPick }) {
+export function Pills({ items, activeId, onPick, flush = false }) {
   const ref = useRef(null);
   useLayoutEffect(() => {
     const box = ref.current;
@@ -108,13 +108,14 @@ export function Pills({ items, activeId, onPick }) {
   const multi = new Set(items.map((t) => t.chapter?.id).filter(Boolean)).size > 1;
   let prev = null;
   return (
-    <div ref={ref} className="no-scrollbar relative -mx-4 mb-3 flex items-center gap-1.5 overflow-x-auto px-4 pb-2">
+    <div ref={ref} className={`no-scrollbar relative flex items-center gap-1.5 overflow-x-auto pb-1.5 ${flush ? 'min-w-0 flex-1 px-3' : '-mx-4 mb-2 px-4'}`}
+      style={flush ? { WebkitMaskImage: 'linear-gradient(to right, transparent, #000 12px, #000 calc(100% - 12px), transparent)', maskImage: 'linear-gradient(to right, transparent, #000 12px, #000 calc(100% - 12px), transparent)' } : undefined}>
       {items.map((t) => {
         const head = multi && t.chapter && t.chapter.id !== prev;
         prev = t.chapter?.id ?? prev;
         return (
           <Fragment key={t.id}>
-            {head && <span data-chapter-divider={t.chapter.id} className="ml-1 shrink-0 rounded-md bg-slate-700 px-2 py-1.5 text-[11px] font-extrabold text-white first:ml-0">{t.chapter.label}</span>}
+            {head && <span data-chapter-divider={t.chapter.id} className="ml-1 shrink-0 rounded-md bg-emerald-600 px-2 py-1.5 text-[11px] font-extrabold text-white first:ml-0">{t.chapter.label}</span>}
             <button type="button" onClick={() => onPick(t.id)} aria-current={activeId === t.id}
               className={`flex shrink-0 items-center gap-1 rounded-full px-3 py-2 text-xs font-bold transition-all ${activeId === t.id ? 'bg-indigo-600 text-white shadow-sm' : 'border border-slate-200 bg-white text-slate-600 active:bg-slate-50'}`}>
               {t.done && <span className={activeId === t.id ? 'text-emerald-300' : 'text-emerald-600'} aria-label="解き終わり">✓</span>}
@@ -129,10 +130,21 @@ export function Pills({ items, activeId, onPick }) {
   );
 }
 
+// ---- シャッフル（アイコンだけの小さいボタン。ピルの行の右端に置く）----
+export function ShuffleBtns({ shuffled, onShuffle, onUnshuffle }) {
+  const cls = 'grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 active:bg-slate-50';
+  return (
+    <div className="mb-1.5 flex shrink-0 gap-1">
+      <button type="button" onClick={onShuffle} data-shuffle aria-label="シャッフル" title="シャッフル" className={cls}><Shuffle className="h-4 w-4" /></button>
+      {shuffled && <button type="button" onClick={onUnshuffle} aria-label="元の順" title="元の順" className={cls}><Undo2 className="h-4 w-4" /></button>}
+    </div>
+  );
+}
+
 // ---- 💡（知識シートを開く）----
-// glow：答えを見たあとなどに、電球をちょっと動かして光の線を出す（1回だけ。数秒で止まる）
+// glow：答えを見たあとに、電球が1回だけぴょこんと上下に揺れて光の線が出る。tiny：STAGE A 用の小さい電球
 const RAYS = [-72, -36, 0, 36, 72];
-export function NoteBtn({ ids, notes, size = 'sm', glow = false }) {
+export function NoteBtn({ ids, notes, size = 'sm', glow = false, tiny = false }) {
   const { openNote } = useNav();
   if (!ids?.length) return null;
   return (
@@ -141,8 +153,8 @@ export function NoteBtn({ ids, notes, size = 'sm', glow = false }) {
         <span key={id} className="relative mx-0.5 inline-grid align-middle">
           <button type="button" aria-label={`${notes[id].title}の知識シートを開く`} title="知識を広げる"
             onClick={(e) => { e.stopPropagation(); openNote(notes[id]); }}
-            className={`inline-grid place-items-center rounded-full text-amber-500 transition-colors active:bg-amber-100 ${glow ? 'bulb-glow' : ''} ${size === 'sm' ? 'h-8 w-8' : 'h-10 w-10'}`}>
-            <Lightbulb className={size === 'sm' ? 'h-4 w-4' : 'h-5 w-5'} />
+            className={`inline-grid place-items-center rounded-full text-amber-500 transition-colors active:bg-amber-100 ${glow ? 'bulb-glow' : ''} ${tiny ? 'h-7 w-7' : size === 'sm' ? 'h-8 w-8' : 'h-10 w-10'}`}>
+            <Lightbulb className={tiny ? 'h-3.5 w-3.5' : size === 'sm' ? 'h-4 w-4' : 'h-5 w-5'} />
           </button>
           {glow && RAYS.map((a) => <span key={a} aria-hidden className="bulb-ray" style={{ '--a': `${a}deg` }} />)}
         </span>
