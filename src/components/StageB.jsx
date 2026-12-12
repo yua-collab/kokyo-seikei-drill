@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ChevronRight, ChevronLeft, Lightbulb, Pin, RotateCcw, Sparkles, HelpCircle } from 'lucide-react';
 import { useProgress } from '../lib/store.jsx';
 import { useNav } from '../lib/nav.js';
@@ -123,10 +123,11 @@ function Cap({ b, text, mode, state, active, shaking, pinned, free, hasExp, expS
 const Label = ({ q }) => <QLabel label={q.label} />;
 
 // 考える → 模範解答（キーワード強調）→ ◎／△／×（同じカードの中で完結）
-function SelfJudge({ k, q, ex, sub }) {
+function SelfJudge({ k, q, ex, sub, onJudged }) {
   const prog = useProgress();
   const [show, setShow] = useState(false);
   const rating = prog.wrong[k] ? 'ng' : prog.mark[k] === 'pin' ? 'pin' : prog.mark[k] === 'ok' ? 'ok' : null;
+  useEffect(() => { onJudged?.(q.id, !!rating); }, [rating]); // eslint-disable-line react-hooks/exhaustive-deps
   const rate = (r) => {
     if (r === 'ok') prog.master(k, true);
     else if (r === 'pin') { prog.setWrong(k, false); prog.pin(k, true); } else prog.answer(k, false);
@@ -166,10 +167,11 @@ function SelfJudge({ k, q, ex, sub }) {
 }
 
 // 語群のない語句：答えと「合っていた／違った」を同じ場所・同じ高さに出す（2段階にしない）
-function AnswerJudge({ k, q, ex }) {
+function AnswerJudge({ k, q, ex, onJudged }) {
   const prog = useProgress();
   const [open, setOpen] = useState(false);
   const rating = prog.wrong[k] ? 'ng' : prog.mark[k] === 'ok' ? 'ok' : null;
+  useEffect(() => { onJudged?.(q.id, !!rating); }, [rating]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
       <p className="mb-3 text-base font-bold leading-relaxed text-slate-800"><Label q={q} /><Prose text={q.prompt} /></p>
@@ -190,7 +192,7 @@ function AnswerJudge({ k, q, ex }) {
 }
 
 // 選択式：選んだ瞬間に ⭕／❌。間違えたら揺れて、もう一度選べる
-function ChoiceQ({ p, ch, q, k, ex }) {
+function ChoiceQ({ p, ch, q, k, ex, onJudged }) {
   const prog = useProgress();
   const multi = q.type === 'multi_choice';
   const want = q.answerKeys ?? [];
@@ -200,6 +202,7 @@ function ChoiceQ({ p, ch, q, k, ex }) {
   const [peeked, setPeeked] = useState(false);
   const [shake, setShake] = useState(null);
   const [bad, setBad] = useState(() => new Set());
+  useEffect(() => { onJudged?.(q.id, done); }, [done]); // eslint-disable-line react-hooks/exhaustive-deps
   const opts = Object.entries(q.options ?? {});
   const same = (a) => a.length === want.length && a.every((x) => want.includes(x));
   const record = (ok) => { if (tries === 0) prog.answer(k, ok); setTries((t) => t + 1); };
@@ -264,14 +267,14 @@ function ChoiceQ({ p, ch, q, k, ex }) {
   );
 }
 
-function Question({ p, ch, q, ex }) {
+function Question({ p, ch, q, ex, onJudged }) {
   const k = `${p.id}#${q.id}`;
-  if (q.type === 'choice' || q.type === 'multi_choice') return <ChoiceQ p={p} ch={ch} q={q} k={k} ex={ex} />;
+  if (q.type === 'choice' || q.type === 'multi_choice') return <ChoiceQ p={p} ch={ch} q={q} k={k} ex={ex} onJudged={onJudged} />;
   if (q.type === 'short_text') {
     const sub = q.answerCode ? <div className="mt-1 text-xs text-indigo-700">表の記号：{q.answerCode}</div> : null;
-    return <SelfJudge k={k} q={q} ex={ex} sub={sub} />;
+    return <SelfJudge k={k} q={q} ex={ex} sub={sub} onJudged={onJudged} />;
   }
-  return <AnswerJudge k={k} q={q} ex={ex} />;
+  return <AnswerJudge k={k} q={q} ex={ex} onJudged={onJudged} />;
 }
 
 // ---------------------------------------------------------------------------
@@ -337,6 +340,10 @@ function ProblemB({ p, ch, mode, saved, onSave, onPrev, onNext, onEnd, hasPrev, 
   const expl = useMemo(() => resolveExplanations(p), [p]);
   const [st, setSt] = useState(saved ?? initialState);
   const [shake, setShake] = useState(null);
+  // 設問ごとの判定済みか（設問に紐づかない「この問題の解説」を、全設問の判定後に出すため）
+  const [judged, setJudged] = useState({});
+  const onJudged = useCallback((id, v) => setJudged((j) => (!!j[id] === v ? j : { ...j, [id]: v })), []);
+  const allJudged = p.questions.every((q) => judged[q.id]); // 設問が1つも無ければ true（最初から出す）
   const patch = (fn) => setSt((s) => ({ ...s, ...fn(s) }));
   useEffect(() => { onSave(st); }, [st]); // eslint-disable-line react-hooks/exhaustive-deps
   const key = (id) => `${p.id}#${id}`;
@@ -476,10 +483,10 @@ function ProblemB({ p, ch, mode, saved, onSave, onPrev, onNext, onEnd, hasPrev, 
 
       {p.questions.length > 0 && (
         <div className="mt-4 space-y-3">
-          {p.questions.map((q) => <Question key={q.id} p={p} ch={ch} q={q} ex={expl.byQ[q.id]} />)}
+          {p.questions.map((q) => <Question key={q.id} p={p} ch={ch} q={q} ex={expl.byQ[q.id]} onJudged={onJudged} />)}
         </div>
       )}
-      {expl.rest.length > 0 && <div className="mt-4"><div className="mb-1 text-xs font-bold text-slate-500">この問題の解説</div><ExplainBox items={expl.rest} /></div>}
+      {expl.rest.length > 0 && allJudged && <div className="mt-4"><div className="mb-1 text-xs font-bold text-slate-500">この問題の解説</div><ExplainBox items={expl.rest} /></div>}
 
       <DummyPanel p={p} ch={ch} />
       <ReviewFlags review={p.review} />
