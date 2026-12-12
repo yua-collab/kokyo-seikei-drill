@@ -189,10 +189,6 @@ function ErrorCorrection({ p, ch, onNext, last, onRetry, endLabel }) {
     <>
       <Head p={p} ch={ch} kindLabel={p.ask === 'incorrect' ? '誤っているものを選ぶ' : '正しいものを選ぶ'} />
 
-      <div className="mt-3 rounded-xl border-2 border-indigo-200 bg-indigo-50 px-3 py-2.5 text-sm font-bold text-indigo-800">
-        🔤 {p.choices.length}択で解く問題：①〜{circ(p.choices.length)}から1つ選びます。選ぶと、各文の誤りが取り消し線と「➔ 正しい語句」で出ます。
-      </div>
-
       <div className="mt-3 space-y-3">
         {p.choices.map((c) => {
           const isAns = done && c.n === p.correctChoice;
