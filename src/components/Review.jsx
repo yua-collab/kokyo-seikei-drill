@@ -50,7 +50,7 @@ export default function Review() {
         <section key={s} className="mb-5" data-review-stage={s}>
           <h3 className="mb-1.5 flex items-center gap-2 text-sm font-extrabold"><span className={`rounded-md px-2 py-0.5 text-xs text-white ${TONE[s]}`}>STAGE {s}</span>{STAGES[s].name}<span className="text-xs font-bold text-slate-400">{w[s].length}件</span></h3>
           <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
-            {w[s].map((e) => <Row key={e.id} ch={chapterShort(e.ch)} title={labelOf(s, e.item)} pin={e.pin} wrong={e.wrong} onOpen={() => jump(e.id)} onUnpin={e.pin ? () => unpinItem(e) : null} onClearWrong={e.wrong ? () => clearWrong(e) : null} />)}
+            {w[s].map((e) => <Row key={e.id} ch={chapterShort(e.ch)} title={labelOf(s, e.item)} pin={e.pin} wrong={e.wrong} onOpen={() => jump(e.id, { weak: true, fresh: true })} onUnpin={e.pin ? () => unpinItem(e) : null} onClearWrong={e.wrong ? () => clearWrong(e) : null} />)}
           </ul>
         </section>
       ))}

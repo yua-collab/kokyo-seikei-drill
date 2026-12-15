@@ -68,13 +68,14 @@ function ChapterCard({ ch, local, scope, prog, go }) {
 }
 
 // 問題数を選んで、ランダムに出す。「全部」だけはランダムにせず、順番どおり
-function CountPicker({ stage, total, onPick, onCancel }) {
+function CountPicker({ stage, total, onPick, onCancel, filterLabel }) {
   const opts = [10, 20, 30, 50].filter((n) => n < total);
   return (
     <div className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-900/50" role="dialog" aria-modal="true" aria-label="問題数を選ぶ">
       <div aria-hidden className="absolute inset-0" onClick={onCancel} />
       <div className="animate-slide-up relative w-full max-w-lg rounded-t-3xl bg-white p-5 shadow-2xl" style={{ paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom))' }}>
         <h3 className="text-lg font-extrabold">STAGE {stage}：何問解く？</h3>
+        {filterLabel && <p className="mt-1 rounded-lg bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800">「{filterLabel}」で出題します</p>}
         <p className="mt-1 text-xs leading-relaxed text-slate-500">選んだ数だけランダムに出します。解き終わったら「次へ」で、被らない次の回へ進めます。</p>
         <div className="mt-4 grid grid-cols-3 gap-2">
           {opts.map((n) => <button key={n} type="button" data-pick-count={n} onClick={() => onPick(n)} className="min-h-12 rounded-xl bg-indigo-50 text-base font-extrabold text-indigo-700 active:bg-indigo-100">{n}問</button>)}
@@ -88,10 +89,11 @@ function CountPicker({ stage, total, onPick, onCancel }) {
 
 // 全体ランダム出題：ステージを選ぶ → 問題数を選ぶ
 function RandomAll({ filter, prog, go, onClose }) {
+  const fLabel = FILTERS.find((f) => f.id === filter && f.id !== 'all')?.label;
   const [pick, setPick] = useState(null);
   const scope = { filter, subject: '全部' };
   if (pick) {
-    return <CountPicker stage={pick.stage} total={pick.total} onCancel={onClose}
+    return <CountPicker stage={pick.stage} total={pick.total} onCancel={onClose} filterLabel={fLabel}
       onPick={(n) => { onClose(); go({ name: 'stage', stage: pick.stage, scope: n ? { ...scope, sample: n } : scope }); }} />;
   }
   return (
@@ -99,6 +101,7 @@ function RandomAll({ filter, prog, go, onClose }) {
       <div aria-hidden className="absolute inset-0" onClick={onClose} />
       <div className="animate-slide-up relative w-full max-w-lg rounded-t-3xl bg-white p-5 shadow-2xl" style={{ paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom))' }}>
         <h3 className="text-lg font-extrabold">全体ランダム出題：どのステージ？</h3>
+        {fLabel && <p className="mt-1 rounded-lg bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800" data-random-filter>「{fLabel}」で出題します（ホームの絞り込み中）</p>}
         <div className="mt-3 space-y-2">
           {STAGE_IDS.map((s) => {
             const n = entries(s, scope, prog).length;
@@ -142,17 +145,16 @@ function SubjectBody({ sub, filter, prog }) {
       {chs.map((ch) => <ChapterCard key={ch.chapterId} ch={ch} local scope={{ chapterIds: [ch.chapterId], filter, subject: sub }} prog={prog} go={go} />)}
       </div>
       {pick && (
-        <CountPicker stage={pick.stage} total={pick.total} onCancel={() => setPick(null)}
+        <CountPicker stage={pick.stage} total={pick.total} onCancel={() => setPick(null)} filterLabel={FILTERS.find((f) => f.id === filter && f.id !== 'all')?.label}
           onPick={(n) => { setPick(null); go({ name: 'stage', stage: pick.stage, scope: n ? { ...scope, sample: n } : scope }); }} />
       )}
     </div>
   );
 }
 
-export default function Home({ open, setOpen }) {
+export default function Home({ open, setOpen, filter, setFilter }) {
   const prog = useProgress();
   const { go, openTrap, openReview, resume, last, jump, openNote } = useNav();
-  const [filter, setFilter] = useState('all');
   const [q, setQ] = useState('');
   const [confirmReset, setConfirmReset] = useState(false);
   const [randomAll, setRandomAll] = useState(false);

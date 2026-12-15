@@ -12,7 +12,8 @@ import Home, { TagPage } from './components/Home.jsx';
 import Review from './components/Review.jsx';
 import Sheet from './components/Sheet.jsx';
 import StageA from './components/StageA.jsx';
-import StageB from './components/StageB.jsx';
+import StageB, { resetSavedB } from './components/StageB.jsx';
+import { clearCAns } from './lib/cstore.js';
 import StageC from './components/StageC.jsx';
 import Trap from './components/Trap.jsx';
 
@@ -30,6 +31,7 @@ function Main() {
   const initial = useMemo(() => loadPosition((id, s) => { const r = INDEX.get(id); return !!r && (!s || r.stage === s); }), []);
   // view: 'home'（最初に開いたときはここ）| 'work'（STAGE A/B/C）| 'tag' | 'trap' | 'review'
   const [view, setView] = useState('home');
+  const [homeFilter, setHomeFilter] = useState('all'); // ホームの絞り込み（戻っても保つ）
   const [openSubject, setOpenSubject] = useState(null); // ホームで開いている分野（ホームを出入りしても保つ）
   const [tag, setTag] = useState(null);
   const [trapId, setTrapId] = useState(traps[0]?.id);
@@ -48,8 +50,11 @@ function Main() {
   const [seen, setSeen] = useState({ A: [], B: [], C: [] }); // ランダム出題で、これまでに出た問題（被らない次の回分を選ぶため。進捗の記録とは別）
   const [batchDone, setBatchDone] = useState(false);
 
-  const rebuild = (sc) => {
+  // 前に解いた画面の状態（STAGE B の解いた空欄・STAGE C の選んだ答え）を捨てる：要復習・タグから開いたときは、未回答で開く
+  const freshOne = (id) => { resetSavedB(id); clearCAns(id); };
+  const rebuild = (sc, fresh = false) => {
     const built = buildLists(sc, prog);
+    if (fresh) for (const s of ['B', 'C']) built[s].forEach(freshOne);
     setScope(sc); setIds(built); setOrder({ A: null, B: null, C: null }); setAChap('all'); setBatchDone(false);
     setSeen(sc.sample ? { A: [...built.A], B: [...built.B], C: [...built.C] } : { A: [], B: [], C: [] });
   };
@@ -67,9 +72,8 @@ function Main() {
     setBatchDone(false); setAChap('all'); toTop();
   };
   const base = useMemo(() => ({ A: resolveList(ids.A, order.A), B: resolveList(ids.B, order.B), C: resolveList(ids.C, order.C) }), [ids, order]);
-  // 「要復習のみ」で入ったときは、STAGE A の一覧をピンの付け外しに合わせて即座に絞り直す
-  const listA = useMemo(() => (scope.filter === 'weak' ? base.A.filter((e) => isWeakItem('A', e.item, prog)) : base.A), [base.A, scope.filter, prog]);
-  const lists = useMemo(() => ({ ...base, A: listA }), [base, listA]);
+  // 一覧は入った時点で固定する（「要復習のみ」でピンを外しても、その場では消さない。入り直したときに反映）
+  const lists = base;
 
   // ---- ブラウザの「戻る」：画面遷移（ホーム・STAGE A/B/C・タグ・ひっかけ・要復習）を履歴に積む。問題の切り替えは積まない ----
   const skipPush = useRef(false);
@@ -129,15 +133,19 @@ function Main() {
     goHome: () => setView('home'),
     back: () => setView('home'),
     go: (s) => {
-      if (s.name === 'stage') { rebuild(s.scope ?? {}); setStage(s.stage); setView('work'); toTop(); }
+      if (s.name === 'stage') { rebuild(s.scope ?? {}, !!s.scope?.tag || s.scope?.filter === 'weak'); setStage(s.stage); setView('work'); toTop(); }
       else if (s.name === 'tag') { setTag(s.tag); setView('tag'); }
     },
-    jump: (id) => {
+    // opts.weak … 要復習の問題だけを巡回できる範囲で開く／opts.fresh … 未回答の状態で開く
+    jump: (id, opts = {}) => {
       const r = INDEX.get(id);
       if (!r) return;
       setNote(null); setBatchDone(false);
-      // いまの範囲（章の絞り込みなど）に飛び先が入っているなら、範囲は変えない。入っていないときだけ全体に広げる
-      if (!ids[r.stage].includes(id)) rebuild({});
+      if (opts.weak) rebuild({ filter: 'weak' }, true);
+      else if (view !== 'work') rebuild({}, !!opts.fresh); // 作業画面の外（ホーム・タグなど）から：前の範囲は引き継がない
+      else if (ids[r.stage].includes(id)) { if (opts.fresh) freshOne(id); } // 飛び先が今の範囲内：絞り込みを保つ
+      else if (scope.chapterIds?.includes(r.ch.chapterId)) rebuild({ chapterIds: scope.chapterIds, subject: scope.subject }, !!opts.fresh); // 章は保ち、比較表だけ等のフィルタだけ外す
+      else rebuild({}, !!opts.fresh); // 範囲外：全体に広げる
       setStage(r.stage); setAct((a) => ({ ...a, [r.stage]: id }));
       if (r.stage === 'A') setFocus({ id, n: Date.now(), ch: r.ch.chapterId });
       setView('work');
@@ -149,7 +157,7 @@ function Main() {
       else { rebuild({ chapterIds }); setStage('B'); setView('work'); toTop(); }
     },
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [prog.reset, view, stage, last, ids]);
+  }), [prog, view, stage, last, ids, scope]);
 
   // 分野を選んで入ったときは、章番号を分野の中で 1 から振り直して表示する（全部のときは通し番号）
   const local = ['政治', '経済', '公共'].includes(scope.subject);
@@ -200,7 +208,7 @@ function Main() {
     else if (!cid) parts.push('すべての章');
     else parts.push(`${cid.length}章をまとめて`);
     if (filterName) parts.push(filterName);
-    if (scope.sample) parts.push(`ランダム${scope.sample}問`);
+    if (scope.sample) parts.push(stage === 'A' && aChap !== 'all' ? `ランダム${scope.sample}問のうちこの章` : `ランダム${scope.sample}問`);
     return parts.join('・');
   })();
   const clearTag = () => rebuild({ ...scope, tag: undefined });
@@ -222,7 +230,7 @@ function Main() {
 
   const common = {
     list, activeId, setActiveId: (id) => setAct((a) => ({ ...a, [stage]: id })),
-    local, onBatchEnd: scope.sample ? () => setBatchDone(true) : null,
+    local, filter: scope.filter, onBatchEnd: scope.sample ? () => setBatchDone(true) : null,
     shuffled: !!order[stage], onShuffle: () => shuffleStage(stage), onUnshuffle: () => unshuffle(stage),
   };
   const sheet = <Sheet note={note} onClose={() => setNote(null)} />;
@@ -235,8 +243,15 @@ function Main() {
     toTop();
   };
 
-  if (view === 'home') return <NavCtx.Provider value={nav}><Home open={openSubject} setOpen={setOpenSubject} />{sheet}{toastEl(toast)}</NavCtx.Provider>;
-  if (view === 'tag') return <NavCtx.Provider value={nav}><TagPage tag={tag} />{sheet}</NavCtx.Provider>;
+  if (view === 'home') return <NavCtx.Provider value={nav}><Home open={openSubject} setOpen={setOpenSubject} filter={homeFilter} setFilter={setHomeFilter} />{sheet}{toastEl(toast)}</NavCtx.Provider>;
+  if (view === 'tag') {
+    return (
+      <NavCtx.Provider value={nav}>
+        <Header title={`タグ #${tag}`} showTabs={false} stage={null} onStage={() => {}} onWeak={() => nav.openReview()} weakActive={false} weak={weakN} progress={null} onHome={() => setView('home')} />
+        <TagPage tag={tag} />{sheet}
+      </NavCtx.Provider>
+    );
+  }
 
   return (
     <NavCtx.Provider value={nav}>

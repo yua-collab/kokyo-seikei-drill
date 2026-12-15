@@ -130,7 +130,7 @@ export default function StageA({ list, activeId, setActiveId, shuffled, onShuffl
                 </div>
                 <p className="mb-3 text-base font-medium leading-relaxed text-slate-800">{item.question}</p>
                 <div className="flex items-center justify-between gap-2">
-                  <div className={`flex-1 rounded-xl px-3 py-2.5 text-base font-bold transition-all ${open ? (ok ? 'bg-emerald-100/80 text-emerald-800' : 'bg-indigo-50 text-indigo-700') : 'bg-rose-500/90 text-transparent'}`}
+                  <div className={`flex-1 rounded-xl px-3 py-2.5 text-base font-bold transition-all ${open ? (ok ? 'bg-emerald-100/80 text-emerald-800' : 'bg-indigo-50 text-indigo-700') : 'bg-rose-500 text-white'}`}
                     aria-label={open ? undefined : '答えは隠れています。タップで表示'}>
                     {open ? (
                       <>
@@ -195,7 +195,7 @@ function Card({ view, idx, setActiveId, flipped, setFlipped, prog, mastered, gua
 
       <div role="button" tabIndex={0} data-card onPointerDown={guard.onPointerDown} onClick={(e) => { if (guard.ok(e)) tapCard(); }}
         onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); tapCard(); } }}
-        className="flex min-h-[280px] cursor-pointer flex-col justify-between rounded-3xl border-2 border-indigo-100 bg-white p-6 shadow-lg transition-all active:scale-[0.99]">
+        className="flex min-h-[210px] cursor-pointer flex-col justify-between rounded-3xl border-2 border-indigo-100 bg-white p-5 shadow-lg transition-all active:scale-[0.99]">
         <div className="flex items-center justify-between">
           <span className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-bold text-indigo-500">{flipped ? 'ANSWER' : 'QUESTION'}</span>
           <div className="flex items-center gap-1.5">
@@ -210,14 +210,14 @@ function Card({ view, idx, setActiveId, flipped, setFlipped, prog, mastered, gua
             <PinBtn small on={pin} onClick={() => prog.pin(item.id, !pin)} label={pin ? '要復習を外す' : '要復習にピン留め'} />
           </div>
         </div>
-        <div className="my-6 text-center">
+        <div className="my-3 text-center">
           <p className="mb-4 text-lg font-bold leading-relaxed text-slate-800">{item.question}</p>
           {flipped ? (
             <div className="animate-fade-in rounded-2xl bg-indigo-600 px-4 py-3.5 text-xl font-extrabold text-white shadow-md">
               {answerText(item)}
               {item.alt?.length > 0 && <div className="mt-1 text-xs font-medium opacity-80">別名：{item.alt.join('、')}</div>}
             </div>
-          ) : <p className="mt-6 text-sm font-semibold text-slate-400">タップして答えを表示</p>}
+          ) : <p className="mt-4 text-sm font-semibold text-slate-400">タップして答えを表示</p>}
           {flipped && <p className="mt-3 text-xs font-semibold text-slate-400">もう一度タップでOK → 次へ</p>}
         </div>
         <div className="flex items-center justify-between text-[11px] text-slate-400">
@@ -226,12 +226,15 @@ function Card({ view, idx, setActiveId, flipped, setFlipped, prog, mastered, gua
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
-        <button type="button" onClick={() => { prog.pin(item.id, true); next(); }}
-          className="flex items-center justify-center gap-1.5 rounded-2xl border border-amber-200 bg-amber-50 py-4 text-sm font-bold text-amber-700 transition-all active:scale-95"><Pin className="h-4 w-4" />要復習にして次へ</button>
-        <button type="button" data-card-ok onClick={() => { prog.master(item.id, true); next(); }}
-          className="flex items-center justify-center gap-1.5 rounded-2xl bg-emerald-600 py-4 text-sm font-bold text-white shadow-md shadow-emerald-200 transition-all active:scale-95"><CheckCircle2 className="h-4 w-4" />OK！次へ</button>
-      </div>
+      {/* 答えを表示するまでは判定ボタンを出さない。出したあとは、画面の下端に固定して、スクロールしなくても全体が見えるようにする */}
+      {flipped ? (
+        <div data-card-actions className="sticky z-20 grid grid-cols-2 gap-3 rounded-2xl bg-slate-100/95 p-1.5 backdrop-blur" style={{ bottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
+          <button type="button" onClick={() => { prog.pin(item.id, true); next(); }}
+            className="flex items-center justify-center gap-1.5 rounded-2xl border border-amber-200 bg-amber-50 py-3.5 text-sm font-bold text-amber-700 transition-all active:scale-95"><Pin className="h-4 w-4" />要復習にして次へ</button>
+          <button type="button" data-card-ok onClick={() => { prog.master(item.id, true); next(); }}
+            className="flex items-center justify-center gap-1.5 rounded-2xl bg-emerald-600 py-3.5 text-sm font-bold text-white shadow-md shadow-emerald-200 transition-all active:scale-95"><CheckCircle2 className="h-4 w-4" />OK！次へ</button>
+        </div>
+      ) : <p className="text-center text-xs font-semibold text-slate-400">答えを表示すると、「OK」「要復習」のボタンが出ます</p>}
       <ReviewFlags review={item.review} />
       <TagChips tags={item.tags} />
     </div>

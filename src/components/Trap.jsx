@@ -13,6 +13,14 @@ const TONE = [
   { chip: 'border-amber-300 bg-amber-50 text-amber-900', head: 'bg-amber-500 text-white', col: 'border-amber-200 bg-amber-50/60' },
 ];
 
+// 答えの語（括弧の中の別表記・「／」「・」で区切った名前も）を「○○」に伏せる。正解したあとに全文を出す
+const maskAnswer = (text, answer) => {
+  const toks = new Set([answer, ...String(answer).split(/[（）()／/・]/)].map((x) => x.trim()).filter((x) => x.length >= 2));
+  let out = String(text ?? '');
+  for (const x of [...toks].sort((a, b) => b.length - a.length)) out = out.split(x).join('○○');
+  return out;
+};
+
 function Prompt({ t, p, i, tone, onSolved, solved }) {
   const prog = useProgress();
   const { jump } = useNav();
@@ -47,7 +55,7 @@ function Prompt({ t, p, i, tone, onSolved, solved }) {
       {tries > 0 && !solved && (
         <div className="animate-fade-in mt-2 space-y-2">
           <p className="text-sm font-bold text-rose-600">❌ 違います。もう一度選べます</p>
-          {p.why && <div className="rounded-xl border border-rose-200/80 bg-rose-50 p-3 text-sm leading-relaxed text-rose-900" data-trap-why-wrong><span className="mr-1 font-bold">対比の要点：</span><Prose text={p.why} /></div>}
+          {p.why && <div className="rounded-xl border border-rose-200/80 bg-rose-50 p-3 text-sm leading-relaxed text-rose-900" data-trap-why-wrong><span className="mr-1 font-bold">対比の要点（答えは伏せています）：</span><Prose text={maskAnswer(p.why, p.answer)} /></div>}
         </div>
       )}
       {solved && (
@@ -99,6 +107,7 @@ export default function Trap({ setId, onPick, tf, setTf, origin, onBack, local =
   const hit = (x) => !sk || x.items.some((it) => normKana(it).includes(sk)) || x.prompts.some((p) => normKana(p.q).includes(sk) || normKana(p.answer).includes(sk));
   const shownViews = views.filter((x) => x.id === t.id || hit(x)); // 選んでいるセットは、検索に合わなくても残す
   const hitN = views.filter(hit).length;
+  const none = !!sk && hitN === 0;
   const pills = shownViews.map((x) => ({
     id: x.id, label: x.items.slice(0, 2).join('／'), sub: x.chs.map((c) => chapterShort(c, local)).join('・'),
     done: x.prompts.every((p) => solvedMap[p.key]),
@@ -143,6 +152,9 @@ export default function Trap({ setId, onPick, tf, setTf, origin, onBack, local =
         <input value={search} onChange={(e) => setSearch(e.target.value)} data-trap-search placeholder="セットを検索（例：ロック、ろーれんつ、抵抗権）" className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none" />
         {search && <span className="shrink-0 text-xs font-bold text-slate-400">{hitN}件</span>}
       </label>
+      {none ? (
+        <p className="rounded-2xl bg-white p-8 text-center text-sm font-bold text-slate-500 ring-1 ring-slate-200" data-trap-none>「{search}」に該当するセットはありません。<span className="mt-1 block text-xs font-medium text-slate-400">別のことばで検索するか、分野・章の絞り込みを変えてください。</span></p>
+      ) : (<>
       <Pills items={pills} activeId={t.id} onPick={onPick} />
       <h2 className="mb-1 flex items-center gap-1.5 text-lg font-extrabold text-slate-900"><Scale className="h-5 w-5 text-indigo-600" />ひっかけ対比
         <span className="ml-auto text-xs font-bold text-slate-400" data-trap-position>セット {idx + 1}／{views.length}</span></h2>
@@ -172,6 +184,7 @@ export default function Trap({ setId, onPick, tf, setTf, origin, onBack, local =
       <div className="space-y-5">
         {t.prompts.map((p, i) => <Prompt key={p.key} t={t} p={p} i={i} tone={i} solved={solved(p)} onSolved={() => mark(p)} />)}
       </div>
+      </>)}
     </div>
   );
 }

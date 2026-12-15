@@ -103,7 +103,15 @@ export function Pills({ items, activeId, onPick, flush = false }) {
     const box = ref.current;
     const el = box?.querySelector('[aria-current="true"]');
     if (!box || !el) return;
-    box.scrollLeft = Math.max(0, el.offsetLeft - (box.clientWidth - el.offsetWidth) / 2);
+    const pad = 12; // 左右の余白（ボタンや端のぼかしに潜り込まない分）
+    const w = box.clientWidth;
+    let left = Math.max(0, el.offsetLeft - (w - el.offsetWidth) / 2);
+    // 左端で半分切れた要素（章ラベル・ピル）があれば、その要素の頭にそろえる（選んだピルが右に収まる範囲で）
+    const cut = [...box.children].find((c) => c.offsetLeft + c.offsetWidth > left + 1);
+    if (cut && cut.offsetLeft < left) left = Math.max(0, cut.offsetLeft - pad);
+    // 選んだピルは、右端でも全体が見える位置に
+    left = Math.max(left, el.offsetLeft + el.offsetWidth + pad - w);
+    box.scrollLeft = Math.max(0, left);
   }, [activeId]);
   const multi = new Set(items.map((t) => t.chapter?.id).filter(Boolean)).size > 1;
   let prev = null;
@@ -130,7 +138,7 @@ export function Pills({ items, activeId, onPick, flush = false }) {
   if (!flush) return bar;
   // 端のぼかしは、マスクではなく重ねたグラデーションで出す（iPadでマスク＋横スクロールが黒く描画されるため）
   return (
-    <div className="relative flex min-w-0 flex-1">
+    <div className="relative flex min-w-0 flex-1 overflow-hidden">
       {bar}
       <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-3 bg-gradient-to-r from-slate-100 to-transparent" />
       <span aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-3 bg-gradient-to-l from-slate-100 to-transparent" />

@@ -46,7 +46,11 @@ function Cap({ b, text, mode, state, active, shaking, pinned, free, hasExp, expS
   const l = lab(b.id);
   const pre = ''; // 下線部の (a) の印は、本文側の帯（rich.jsx）に1つだけ出す
   // 長い答えでも画面の幅からはみ出さない（min(…, 100%)）。はみ出す分はカプセルの中で折り返す
-  const width = { minWidth: `min(${Math.max(3.2, String(b.answer ?? '').length + 1.4)}em, 100%)`, scrollMarginTop: 220 };
+  const tools = [];
+  if (hasExp) tools.push({ key: 'exp', bulb: true, label: '解説・知識を見る', expanded: expShown, run: onToggleExp, cls: `text-amber-500 ${expShown ? 'bg-amber-100' : 'active:bg-amber-100'}`, icon: <Lightbulb className="h-4 w-4" /> });
+  else for (const id of noteIds) tools.push({ key: id, bulb: true, label: `${notes[id].title}の知識シートを開く`, run: () => openNote(notes[id]), cls: 'text-amber-500 active:bg-amber-100', icon: <Lightbulb className="h-4 w-4" /> });
+  if (mode === 'sheet' && showAnswer) tools.push({ key: 'pin', label: pinned ? '要復習を外す' : '要復習にピン留め', run: onPin, cls: pinned ? 'bg-amber-100 text-amber-600' : 'text-slate-400 active:bg-slate-100', icon: <Pin className="h-4 w-4" /> });
+  const width = { minWidth: `min(${Math.max(3.2, String(b.answer ?? '').length + 1.4) + tools.length * 1.6}em, 100%)`, scrollMarginTop: 220 };
   const showAnswer = mode === 'sheet' ? state === 'open' || state === 'ok' : !!state;
   // 形で種類を区別する（色は正解・不正解・要復習などの状態に使う）：語群から選ぶ空欄＝丸いカプセル／自分で答える空欄＝角ばった四角の枠（点線）
   let cls = free ? 'border-2 border-dashed border-indigo-300 bg-white text-indigo-600 active:bg-indigo-50' : 'border border-indigo-200 bg-indigo-50 text-indigo-600 active:bg-indigo-100';
@@ -75,25 +79,15 @@ function Cap({ b, text, mode, state, active, shaking, pinned, free, hasExp, expS
                 <span>{inPlace ? 'タップ' : '？？？'}</span>
               </span>
             )}
+            {/* 💡・📌は、空欄の枠の中（答えのすぐ右）に入れる。枠と一体なので、直後の助詞・読点に重ならず、文の途中で離れて折り返すこともない。
+                解説があるときは、💡を押すと解説の箱が開き、その中から知識シートも開ける。解説がなく知識シートだけのときは、押すとシートが開く */}
+            {tools.map((t) => (
+              <span key={t.key} role="button" tabIndex={0} data-bulb={t.bulb ? '' : undefined} aria-label={t.label} aria-expanded={t.expanded}
+                onClick={(e) => { e.stopPropagation(); t.run(); }}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); t.run(); } }}
+                className={`-mr-1 grid h-7 w-7 shrink-0 place-items-center rounded-full transition-colors ${t.cls}`}>{t.icon}</span>
+            ))}
           </button>
-          {/* 💡は1つだけ。解説があるときは、押すと解説の箱が開き、その中から知識シートも開ける。解説がなく知識シートだけのときは、押すとシートがすぐ開く */}
-          {hasExp ? (
-            <button type="button" aria-label="解説・知識を見る" data-bulb aria-expanded={expShown} onClick={onToggleExp}
-              className={`ml-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full text-amber-500 transition-colors active:bg-amber-100 ${expShown ? 'bg-amber-100' : ''}`}>
-              <Lightbulb className="h-4 w-4" />
-            </button>
-          ) : noteIds.map((id) => (
-            <button key={id} type="button" aria-label={`${notes[id].title}の知識シートを開く`} data-bulb onClick={() => openNote(notes[id])}
-              className="ml-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full text-amber-500 transition-colors active:bg-amber-100">
-              <Lightbulb className="h-4 w-4" />
-            </button>
-          ))}
-          {mode === 'sheet' && showAnswer && (
-            <button type="button" aria-pressed={pinned} aria-label={pinned ? '要復習を外す' : '要復習にピン留め'} onClick={onPin}
-              className={`grid h-8 w-8 shrink-0 place-items-center rounded-full transition-colors ${pinned ? 'bg-amber-100 text-amber-600' : 'text-slate-300 active:bg-slate-100'}`}>
-              <Pin className="h-4 w-4" />
-            </button>
-          )}
         </span>
         {/* 語群のない空欄：2回目のタップでOK。間違えたときだけ、答えのすぐ下の「✗違った」を押す */}
         {judge && showAnswer && state !== 'ok' && (
@@ -180,8 +174,8 @@ function AnswerJudge({ k, q, ex, onJudged, sheet = false }) {
         className={`mb-2 min-h-12 w-full rounded-xl px-3 py-3 text-center text-lg font-bold transition-all ${open ? 'bg-indigo-50 text-indigo-800' : 'bg-rose-500/90 text-white/90'}`}>
         {open ? (q.answer ?? '（解答なし・紙面で確認）') : 'タップして答えを見る'}
       </button>
-      {/* さらう（赤シート）：答えを開くまで、自己判定のボタンは出さない */}
-      {(!sheet || open) && <div className="grid grid-cols-2 gap-2">
+      {/* 答えを開くまで、自己判定のボタンは出さない（演習・さらうとも） */}
+      {open && <div className="grid grid-cols-2 gap-2">
         <button type="button" aria-pressed={rating === 'ok'} onClick={() => { setOpen(true); prog.master(k, true); }}
           className={`min-h-12 rounded-xl text-sm font-bold transition-all active:scale-95 ${rating === 'ok' ? 'bg-emerald-600 text-white' : 'border border-emerald-300 bg-emerald-50 text-emerald-800'}`}>✓ 合っていた</button>
         <button type="button" aria-pressed={rating === 'ng'} onClick={() => { setOpen(true); prog.answer(k, false); }}
@@ -335,12 +329,15 @@ const chipsOf = (p, b) => {
   return pool ? [...new Set(poolVals(pool))] : null;
 };
 
-function ProblemB({ p, ch, mode, saved, onSave, onPrev, onNext, onEnd, hasPrev, hasNext }) {
+function ProblemB({ p, ch, mode, filter, saved, onSave, onPrev, onNext, onEnd, hasPrev, hasNext }) {
   const prog = useProgress();
-  const blanks = useMemo(() => blanksOf(p), [p]);
+  const personOnly = filter === 'person';
+  // 「人物名だけ」のときは、人物名の空欄だけを出題する。ほかの空欄は答えを表示した状態にする
+  const blanks = useMemo(() => (personOnly ? blanksOf(p).filter((x) => x.cat === 'person') : blanksOf(p)), [p, personOnly]);
   const expl = useMemo(() => resolveExplanations(p), [p]);
   const [st, setSt] = useState(saved ?? initialState);
   const [shake, setShake] = useState(null);
+  const [badChips, setBadChips] = useState({}); // 空欄ごとに、まちがえて選んだ語群チップ（正解は表示しない）
   // 設問ごとの判定済みか（設問に紐づかない「この問題の解説」を、全設問の判定後に出すため）
   const [judged, setJudged] = useState({});
   const onJudged = useCallback((id, v) => setJudged((j) => (!!j[id] === v ? j : { ...j, [id]: v })), []);
@@ -384,7 +381,11 @@ function ProblemB({ p, ch, mode, saved, onSave, onPrev, onNext, onEnd, hasPrev, 
     const first = !tried.current.has(b.id);
     tried.current.add(b.id);
     if (v === b.answer) { if (first) prog.answer(key(b.id), true); finish(b, 'ok'); }
-    else { if (first) prog.answer(key(b.id), false); setShake(b.id); setTimeout(() => setShake(null), 400); }
+    else {
+      if (first) prog.answer(key(b.id), false);
+      setBadChips((m) => ({ ...m, [b.id]: [...(m[b.id] ?? []), v] }));
+      setShake(b.id); setTimeout(() => setShake(null), 400);
+    }
   };
   // 語群のない空欄：間違えたとき用の「✗違った」（押したときだけ誤答として記録する）
   const judgeNg = (b) => { prog.answer(key(b.id), false); patch((s) => ({ solved: { ...s.solved, [b.id]: 'ng' } })); };
@@ -427,6 +428,9 @@ function ProblemB({ p, ch, mode, saved, onSave, onPrev, onNext, onEnd, hasPrev, 
   const toggleExp = (id) => patch((s) => ({ exp: { ...s.exp, [id]: !(s.exp[id] ?? false) } }));
 
   const renderBlank = (s) => {
+    if (personOnly && s.cat !== 'person') {
+      return <span data-blank-shown className="font-bold text-slate-900 underline decoration-slate-300 decoration-2 underline-offset-4">{s.answer ?? '（解答なし）'}</span>;
+    }
     const b = blanks.find((x) => x.id === s.id) ?? s;
     const k = key(b.id);
     const n = occ.get(s) ?? 0;
@@ -513,8 +517,11 @@ function ProblemB({ p, ch, mode, saved, onSave, onPrev, onNext, onEnd, hasPrev, 
             </span>
             <button type="button" onClick={() => patch(() => ({ active: null }))} className="min-h-9 px-2 text-sm font-semibold text-slate-400 active:text-slate-600">閉じる</button>
           </div>
+          {(badChips[ab.id]?.length ?? 0) > 0 && <p className="mb-2 text-sm font-bold text-rose-600" data-chip-wrong>❌ 違います（要復習に入りました）。もう一度選べます</p>}
           <div className="flex flex-wrap gap-2">
-            {chips.map((c, ci) => (usedChips.has(c)
+            {chips.map((c, ci) => (badChips[ab.id]?.includes(c)
+              ? <button key={`${c}:${ci}`} type="button" disabled data-chip-bad aria-label={`${c}（不正解）`} className="min-h-11 rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-sm font-bold text-rose-400 line-through">✕ {c}</button>
+              : usedChips.has(c)
               ? <button key={`${c}:${ci}`} type="button" disabled data-chip-used aria-label={`${c}（使用済み）`} className="min-h-11 rounded-xl border border-slate-200 bg-slate-100 px-3.5 py-2.5 text-sm font-bold text-slate-400 line-through">{c}</button>
               : <button key={`${c}:${ci}`} type="button" onClick={() => choose(ab, c)} className="min-h-11 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2.5 text-sm font-bold text-indigo-900 transition-all active:scale-95 active:bg-indigo-100">{c}</button>
             ))}
@@ -530,8 +537,10 @@ function ProblemB({ p, ch, mode, saved, onSave, onPrev, onNext, onEnd, hasPrev, 
 // ---------------------------------------------------------------------------
 // 問題ごとの画面の状態（ステージを切り替えて戻ってきても、解いた空欄の表示が残る）
 const SAVED_B = { current: {} };
+// 要復習・タグから開いたときは、前に解いた画面の状態（解いた空欄の表示）を捨てて、未回答の状態で開く
+export const resetSavedB = (id) => { delete SAVED_B.current[id]; };
 
-export default function StageB({ list, activeId, setActiveId, shuffled, onShuffle, onUnshuffle, local, onBatchEnd }) {
+export default function StageB({ filter, list, activeId, setActiveId, shuffled, onShuffle, onUnshuffle, local, onBatchEnd }) {
   const prog = useProgress();
   const [mode, setMode] = useState('quiz'); // 'quiz'（演習）| 'sheet'（さらう）
   const saved = SAVED_B;
@@ -556,7 +565,7 @@ export default function StageB({ list, activeId, setActiveId, shuffled, onShuffl
       <div className="mb-3">
         <Seg label="モード" value={mode} set={setMode} items={[['quiz', '演習（選択）'], ['sheet', 'さらう（赤シート）', null, 'text-rose-600']]} />
       </div>
-      <ProblemB key={item.id} p={item} ch={ch} mode={mode} saved={saved.current[item.id]} onSave={(s) => { saved.current[item.id] = s; }}
+      <ProblemB key={item.id} p={item} ch={ch} mode={mode} filter={filter} saved={saved.current[item.id]} onSave={(s) => { saved.current[item.id] = s; }}
         onPrev={() => go(-1)} onNext={() => go(1)} onEnd={onBatchEnd} hasPrev={idx > 0} hasNext={idx < list.length - 1} />
     </div>
   );
