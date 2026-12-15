@@ -211,7 +211,7 @@ function Main() {
     else if (!cid) parts.push('すべての章');
     else parts.push(`${cid.length}章をまとめて`);
     if (filterName) parts.push(filterName);
-    if (scope.sample) parts.push(stage === 'A' && aChap !== 'all' ? `${scope.sample}問のうちこの章` : `${scope.sample}問ずつ`);
+    if (scope.sample) parts.push(stage === 'A' && aChap !== 'all' ? `ランダム${scope.sample}問のうちこの章` : `ランダム${scope.sample}問`);
     return parts.join('・');
   })();
   const clearTag = () => rebuild({ ...scope, tag: undefined });
