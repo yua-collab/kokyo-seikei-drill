@@ -1,0 +1,153 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 275" width="390" height="275">
+  <rect width="390" height="275" fill="#fff"/>
+  <defs>
+    <g id="m-a"><rect x="-2.2" y="-2.2" width="4.4" height="4.4" fill="#222"/></g>
+    <g id="m-b"><circle cx="0" cy="0" r="2.4" fill="#ccc" stroke="#222" stroke-width="0.9"/></g>
+    <g id="m-c"><path d="M-2.3,-2.3 L2.3,2.3 M-2.3,2.3 L2.3,-2.3" stroke="#222" stroke-width="1"/></g>
+    <g id="m-d"><polygon points="0,-2.8 -2.6,2.2 2.6,2.2" fill="#fff" stroke="#222" stroke-width="0.9"/></g>
+  </defs>
+
+  <g font-family="sans-serif" fill="#222">
+    <!-- Unit -->
+    <text x="36" y="15" text-anchor="end" font-size="10">兆円</text>
+
+    <!-- Gridlines -->
+    <g stroke="#bbb" stroke-width="0.7" stroke-dasharray="2,2">
+      <line x1="40" y1="54" x2="365" y2="54"/>
+      <line x1="40" y1="84" x2="365" y2="84"/>
+      <line x1="40" y1="114" x2="365" y2="114"/>
+      <line x1="40" y1="144" x2="365" y2="144"/>
+      <line x1="40" y1="174" x2="365" y2="174"/>
+      <line x1="105" y1="24" x2="105" y2="204"/>
+      <line x1="170" y1="24" x2="170" y2="204"/>
+      <line x1="235" y1="24" x2="235" y2="204"/>
+      <line x1="300" y1="24" x2="300" y2="204"/>
+    </g>
+
+    <!-- Plot Frame -->
+    <rect x="40" y="24" width="325" height="180" fill="none" stroke="#222" stroke-width="1"/>
+
+    <!-- Y-axis Labels -->
+    <g text-anchor="end" font-size="10">
+      <text x="35" y="28">30</text>
+      <text x="35" y="58">25</text>
+      <text x="35" y="88">20</text>
+      <text x="35" y="118">15</text>
+      <text x="35" y="148">10</text>
+      <text x="35" y="178">5</text>
+      <text x="35" y="208">0</text>
+    </g>
+
+    <!-- X-axis Labels -->
+    <g text-anchor="middle" font-size="10">
+      <text x="40" y="218">1990</text>
+      <text x="105" y="218">1995</text>
+      <text x="170" y="218">2000</text>
+      <text x="235" y="218">2005</text>
+      <text x="300" y="218">2010</text>
+      <text x="364" y="218">2015年度</text>
+    </g>
+
+    <!-- Series A Line -->
+    <polyline fill="none" stroke="#222" stroke-width="1.1" points="
+      53,43.8 66,64.8 79,61.8 92,81.6 105,87 118,90 131,88.8 144,102 157,111.6
+      170,91.2 183,97.2 196,115.2 209,120.6 222,115.8 235,110.4 248,119.4
+      261,107.4 274,114 287,126.6 300,126 313,123 326,120 339,111 352,103.2 365,97.2
+    "/>
+    <!-- Series B Line -->
+    <polyline fill="none" stroke="#222" stroke-width="1.1" points="
+      53,104.4 66,121.8 79,131.4 92,129.6 105,121.8 118,117 131,123 144,135.6
+      157,139.2 170,133.8 183,142.2 196,147 209,143.4 222,135.6 235,124.2
+      248,114.6 261,115.8 274,144 287,165.6 300,150 313,147.6 326,145.2
+      339,141 352,138 365,139.2
+    "/>
+    <!-- Series C Line -->
+    <polyline fill="none" stroke="#222" stroke-width="1.1" points="
+      53,174 66,172.8 79,170.4 92,170.4 105,169.2 118,167.4 131,148.2 144,143.4
+      157,141.6 170,145.2 183,145.2 196,145.2 209,145.8 222,144 235,140.4
+      248,141 261,142.2 274,144 287,145.2 300,144 313,142.8 326,141.6
+      339,139.2 352,108 365,101.4
+    "/>
+    <!-- Series D Line -->
+    <polyline fill="none" stroke="#222" stroke-width="1.1" points="
+      53,188.4 66,187.8 79,186.6 92,187.8 105,187.8 118,189.6 131,189.6 144,192.6
+      157,192.6 170,193.2 183,193.8 196,195 209,195.6 222,195.6 235,194.4
+      248,193.2 261,195 274,195 287,195.6 300,196.2 313,195 326,195
+      339,194.4 352,192.6 365,192.6
+    "/>
+
+    <!-- Markers A -->
+    <g>
+      <use href="#m-a" x="53" y="43.8"/><use href="#m-a" x="66" y="64.8"/><use href="#m-a" x="79" y="61.8"/>
+      <use href="#m-a" x="92" y="81.6"/><use href="#m-a" x="105" y="87"/><use href="#m-a" x="118" y="90"/>
+      <use href="#m-a" x="131" y="88.8"/><use href="#m-a" x="144" y="102"/><use href="#m-a" x="157" y="111.6"/>
+      <use href="#m-a" x="170" y="91.2"/><use href="#m-a" x="183" y="97.2"/><use href="#m-a" x="196" y="115.2"/>
+      <use href="#m-a" x="209" y="120.6"/><use href="#m-a" x="222" y="115.8"/><use href="#m-a" x="235" y="110.4"/>
+      <use href="#m-a" x="248" y="119.4"/><use href="#m-a" x="261" y="107.4"/><use href="#m-a" x="274" y="114"/>
+      <use href="#m-a" x="287" y="126.6"/><use href="#m-a" x="300" y="126"/><use href="#m-a" x="313" y="123"/>
+      <use href="#m-a" x="326" y="120"/><use href="#m-a" x="339" y="111"/><use href="#m-a" x="352" y="103.2"/>
+      <use href="#m-a" x="365" y="97.2"/>
+    </g>
+
+    <!-- Markers B -->
+    <g>
+      <use href="#m-b" x="53" y="104.4"/><use href="#m-b" x="66" y="121.8"/><use href="#m-b" x="79" y="131.4"/>
+      <use href="#m-b" x="92" y="129.6"/><use href="#m-b" x="105" y="121.8"/><use href="#m-b" x="118" y="117"/>
+      <use href="#m-b" x="131" y="123"/><use href="#m-b" x="144" y="135.6"/><use href="#m-b" x="157" y="139.2"/>
+      <use href="#m-b" x="170" y="133.8"/><use href="#m-b" x="183" y="142.2"/><use href="#m-b" x="196" y="147"/>
+      <use href="#m-b" x="209" y="143.4"/><use href="#m-b" x="222" y="135.6"/><use href="#m-b" x="235" y="124.2"/>
+      <use href="#m-b" x="248" y="114.6"/><use href="#m-b" x="261" y="115.8"/><use href="#m-b" x="274" y="144"/>
+      <use href="#m-b" x="287" y="165.6"/><use href="#m-b" x="300" y="150"/><use href="#m-b" x="313" y="147.6"/>
+      <use href="#m-b" x="326" y="145.2"/><use href="#m-b" x="339" y="141"/><use href="#m-b" x="352" y="138"/>
+      <use href="#m-b" x="365" y="139.2"/>
+    </g>
+
+    <!-- Markers C -->
+    <g>
+      <use href="#m-c" x="53" y="174"/><use href="#m-c" x="66" y="172.8"/><use href="#m-c" x="79" y="170.4"/>
+      <use href="#m-c" x="92" y="170.4"/><use href="#m-c" x="105" y="169.2"/><use href="#m-c" x="118" y="167.4"/>
+      <use href="#m-c" x="131" y="148.2"/><use href="#m-c" x="144" y="143.4"/><use href="#m-c" x="157" y="141.6"/>
+      <use href="#m-c" x="170" y="145.2"/><use href="#m-c" x="183" y="145.2"/><use href="#m-c" x="196" y="145.2"/>
+      <use href="#m-c" x="209" y="145.8"/><use href="#m-c" x="222" y="144"/><use href="#m-c" x="235" y="140.4"/>
+      <use href="#m-c" x="248" y="141"/><use href="#m-c" x="261" y="142.2"/><use href="#m-c" x="274" y="144"/>
+      <use href="#m-c" x="287" y="145.2"/><use href="#m-c" x="300" y="144"/><use href="#m-c" x="313" y="142.8"/>
+      <use href="#m-c" x="326" y="141.6"/><use href="#m-c" x="339" y="139.2"/><use href="#m-c" x="352" y="108"/>
+      <use href="#m-c" x="365" y="101.4"/>
+    </g>
+
+    <!-- Markers D -->
+    <g>
+      <use href="#m-d" x="53" y="188.4"/><use href="#m-d" x="66" y="187.8"/><use href="#m-d" x="79" y="186.6"/>
+      <use href="#m-d" x="92" y="187.8"/><use href="#m-d" x="105" y="187.8"/><use href="#m-d" x="118" y="189.6"/>
+      <use href="#m-d" x="131" y="189.6"/><use href="#m-d" x="144" y="192.6"/><use href="#m-d" x="157" y="192.6"/>
+      <use href="#m-d" x="170" y="193.2"/><use href="#m-d" x="183" y="193.8"/><use href="#m-d" x="196" y="195"/>
+      <use href="#m-d" x="209" y="195.6"/><use href="#m-d" x="222" y="195.6"/><use href="#m-d" x="235" y="194.4"/>
+      <use href="#m-d" x="248" y="193.2"/><use href="#m-d" x="261" y="195"/><use href="#m-d" x="274" y="195"/>
+      <use href="#m-d" x="287" y="195.6"/><use href="#m-d" x="300" y="196.2"/><use href="#m-d" x="313" y="195"/>
+      <use href="#m-d" x="326" y="195"/><use href="#m-d" x="339" y="194.4"/><use href="#m-d" x="352" y="192.6"/>
+      <use href="#m-d" x="365" y="192.6"/>
+    </g>
+
+    <!-- Legend -->
+    <g font-size="11">
+      <line x1="94" y1="238" x2="114" y2="238" stroke="#222" stroke-width="1.1"/>
+      <use href="#m-a" x="104" y="238"/>
+      <text x="119" y="242">A</text>
+
+      <line x1="150" y1="238" x2="170" y2="238" stroke="#222" stroke-width="1.1"/>
+      <use href="#m-b" x="160" y="238"/>
+      <text x="175" y="242">B</text>
+
+      <line x1="206" y1="238" x2="226" y2="238" stroke="#222" stroke-width="1.1"/>
+      <use href="#m-c" x="216" y="238"/>
+      <text x="231" y="242">C</text>
+
+      <line x1="262" y1="238" x2="282" y2="238" stroke="#222" stroke-width="1.1"/>
+      <use href="#m-d" x="272" y="238"/>
+      <text x="287" y="242">D</text>
+    </g>
+
+    <!-- Source -->
+    <text x="40" y="261" font-size="9" fill="#444">（資料）一般会計歳入歳出決算（財務省Webページ）により作成。</text>
+  </g>
+</svg>

@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 275" width="390" height="275">
+  <rect width="390" height="275" fill="#fff"/>
+  <g font-family="sans-serif" fill="#222">
+    <!-- Unit -->
+    <text x="37" y="14" text-anchor="end" font-size="10">%</text>
+
+    <!-- Plot Frame -->
+    <rect x="42" y="20" width="326" height="144" fill="none" stroke="#222" stroke-width="1"/>
+
+    <!-- Y-axis Inward Ticks -->
+    <g stroke="#222" stroke-width="0.8">
+      <line x1="42" y1="38" x2="46" y2="38"/>
+      <line x1="42" y1="56" x2="46" y2="56"/>
+      <line x1="42" y1="74" x2="46" y2="74"/>
+      <line x1="42" y1="92" x2="46" y2="92"/>
+      <line x1="42" y1="110" x2="46" y2="110"/>
+      <line x1="42" y1="128" x2="46" y2="128"/>
+      <line x1="42" y1="146" x2="46" y2="146"/>
+    </g>
+
+    <!-- Y-axis Labels -->
+    <g text-anchor="end" font-size="10">
+      <text x="37" y="24">80</text>
+      <text x="37" y="42">70</text>
+      <text x="37" y="60">60</text>
+      <text x="37" y="78">50</text>
+      <text x="37" y="96">40</text>
+      <text x="37" y="114">30</text>
+      <text x="37" y="132">20</text>
+      <text x="37" y="150">10</text>
+      <text x="37" y="168">0</text>
+    </g>
+
+    <!-- Stacked Bars -->
+    <g stroke="#222" stroke-width="0.9">
+      <rect x="59" y="87.5" width="34" height="76.5" fill="#555"/>
+      <rect x="59" y="39.8" width="34" height="47.7" fill="#e2e2e2"/>
+
+      <rect x="124" y="66.8" width="34" height="97.2" fill="#555"/>
+      <rect x="124" y="56.9" width="34" height="9.9" fill="#e2e2e2"/>
+
+      <rect x="189" y="105.5" width="34" height="58.5" fill="#555"/>
+      <rect x="189" y="63.2" width="34" height="42.3" fill="#e2e2e2"/>
+
+      <rect x="254" y="116.3" width="34" height="47.7" fill="#555"/>
+      <rect x="254" y="84.8" width="34" height="31.5" fill="#e2e2e2"/>
+
+      <rect x="319" y="119" width="34" height="45" fill="#555"/>
+      <rect x="319" y="103.7" width="34" height="15.3" fill="#e2e2e2"/>
+    </g>
+
+    <!-- X-axis Labels -->
+    <g text-anchor="middle" font-size="10.5">
+      <text x="76" y="178">A</text>
+      <text x="141" y="178">B</text>
+      <text x="206" y="178">ドイツ</text>
+      <text x="271" y="178">日本</text>
+      <text x="336" y="178">C</text>
+    </g>
+    <g text-anchor="middle" font-size="9">
+      <text x="76" y="190">(2015年)</text>
+      <text x="141" y="190">(2015年)</text>
+      <text x="206" y="190">(2015年)</text>
+      <text x="271" y="190">(2015年度)</text>
+      <text x="336" y="190">(2015年)</text>
+    </g>
+
+    <!-- Legend -->
+    <g font-size="10.5">
+      <rect x="108" y="200" width="11" height="9" fill="#555" stroke="#222" stroke-width="0.8"/>
+      <text x="123" y="208">租税負担率</text>
+
+      <rect x="196" y="200" width="11" height="9" fill="#e2e2e2" stroke="#222" stroke-width="0.8"/>
+      <text x="211" y="208">社会保障負担率</text>
+    </g>
+
+    <!-- Notes & Source -->
+    <g font-size="8.4" fill="#444">
+      <text x="18" y="226">（注）租税負担率とは，租税負担額の対国民所得比であり，社会保障負担率とは，</text>
+      <text x="44" y="238">社会保障負担額の対国民所得比である。</text>
+      <text x="18" y="252">（資料）財務省「国民負担率の国際比較（OECD加盟35カ国）」（財務省Webページ）</text>
+      <text x="52" y="264">により作成。</text>
+    </g>
+  </g>
+</svg>
