@@ -335,9 +335,11 @@ const LOCAL_NO = new Map();
 }
 // 章の短い呼び名：タイトルの先頭の「第2章」を使う。無ければ章番号（order）から「第N章」を作る。
 // local=true のときは、分野の中で 1 から振り直した番号（第1章〜）で出す
-export const chapterShort = (ch, local = false) => (local && LOCAL_NO.has(ch.chapterId)
-  ? `第${LOCAL_NO.get(ch.chapterId)}章`
-  : ch.title?.match(/^\s*(第\s*[0-9０-９一二三四五六七八九十]+\s*章)/)?.[1]?.replace(/\s/g, '') ?? `第${ch.order}章`);
+// ワークの章番号（タイトルの先頭の数字）に統一する。local は互換のため受け取るだけで、番号は変えない
+export const chapterShort = (ch) => {
+  const m = ch.title?.match(/^\s*(?:第\s*)?([0-9０-９]+)\s*章?/);
+  return m ? `第${m[1].replace(/[０-９]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 0xfee0))}章` : `第${ch.order}章`;
+};
 
 // ---- ひっかけ対比（trapSets） ----
 export const traps = chapters.flatMap((ch) => (ch.trapSets ?? []).map((t) => ({ ...t, ch })));

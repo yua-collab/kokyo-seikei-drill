@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight, ChevronLeft, Lightbulb, Pin, RotateCcw, Sparkles, HelpCircle } from 'lucide-react';
 import { useProgress } from '../lib/store.jsx';
 import { useNav } from '../lib/nav.js';
@@ -377,8 +377,13 @@ function ProblemB({ p, ch, mode, saved, onSave, onPrev, onNext, onEnd, hasPrev, 
     const solved = { ...st.solved, [b.id]: how };
     setSt((s) => ({ ...s, solved, active: nextAfter(b.id, solved) }));
   };
+  // 初回の答えだけを記録する（誤答→要復習に入る。同じ画面で後から正解しても外さない。外れるのは、次に開いたときの初回正解や✓OK＝既存の仕組みどおり）
+  const tried = useRef(new Set());
   const choose = (b, v) => {
-    if (v === b.answer) { prog.answer(key(b.id), true); finish(b, 'ok'); } else { setShake(b.id); setTimeout(() => setShake(null), 400); }
+    const first = !tried.current.has(b.id);
+    tried.current.add(b.id);
+    if (v === b.answer) { if (first) prog.answer(key(b.id), true); finish(b, 'ok'); }
+    else { if (first) prog.answer(key(b.id), false); setShake(b.id); setTimeout(() => setShake(null), 400); }
   };
   // 語群のない空欄：間違えたとき用の「✗違った」（押したときだけ誤答として記録する）
   const judgeNg = (b) => { prog.answer(key(b.id), false); patch((s) => ({ solved: { ...s.solved, [b.id]: 'ng' } })); };

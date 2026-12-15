@@ -107,9 +107,8 @@ export function Pills({ items, activeId, onPick, flush = false }) {
   }, [activeId]);
   const multi = new Set(items.map((t) => t.chapter?.id).filter(Boolean)).size > 1;
   let prev = null;
-  return (
-    <div ref={ref} className={`no-scrollbar relative flex items-center gap-1.5 overflow-x-auto pb-1.5 ${flush ? 'min-w-0 flex-1 px-3' : '-mx-4 mb-2 px-4'}`}
-      style={flush ? { WebkitMaskImage: 'linear-gradient(to right, transparent, #000 12px, #000 calc(100% - 12px), transparent)', maskImage: 'linear-gradient(to right, transparent, #000 12px, #000 calc(100% - 12px), transparent)' } : undefined}>
+  const bar = (
+    <div ref={ref} className={`no-scrollbar relative flex items-center gap-1.5 overflow-x-auto pb-1.5 ${flush ? 'min-w-0 flex-1 px-3' : '-mx-4 mb-2 px-4'}`}>
       {items.map((t) => {
         const head = multi && t.chapter && t.chapter.id !== prev;
         prev = t.chapter?.id ?? prev;
@@ -126,6 +125,15 @@ export function Pills({ items, activeId, onPick, flush = false }) {
           </Fragment>
         );
       })}
+    </div>
+  );
+  if (!flush) return bar;
+  // 端のぼかしは、マスクではなく重ねたグラデーションで出す（iPadでマスク＋横スクロールが黒く描画されるため）
+  return (
+    <div className="relative flex min-w-0 flex-1">
+      {bar}
+      <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-3 bg-gradient-to-r from-slate-100 to-transparent" />
+      <span aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-3 bg-gradient-to-l from-slate-100 to-transparent" />
     </div>
   );
 }
@@ -203,10 +211,16 @@ export function BottomPanel({ children, tone = 'border-indigo-500' }) {
 // ---- 「要確認」「タグ」 ----
 export function ReviewFlags({ review }) {
   if (!review?.length) return null;
+  // 内部コード名（unsupported_figure など）は画面に出さない。図表が無いものは「図表は紙のワーク参照」だけ
+  const shown = [];
+  for (const r of review) {
+    const t = r.code === 'unsupported_figure' ? '図表は紙のワーク参照' : `${r.code ? `${r.code}：` : ''}${r.note ?? ''}`;
+    if (!shown.includes(t)) shown.push(t);
+  }
   return (
     <details className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">
-      <summary className="min-h-8 cursor-pointer leading-8">⚠ 要確認（{review.length}）</summary>
-      <ul className="mt-1 space-y-1">{review.map((r, i) => <li key={i}>{r.code}：{r.note}</li>)}</ul>
+      <summary className="min-h-8 cursor-pointer leading-8">⚠ 要確認（{shown.length}）</summary>
+      <ul className="mt-1 space-y-1">{shown.map((t, i) => <li key={i}>{t}</li>)}</ul>
     </details>
   );
 }

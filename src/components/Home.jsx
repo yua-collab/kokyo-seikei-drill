@@ -149,10 +149,9 @@ function SubjectBody({ sub, filter, prog }) {
   );
 }
 
-export default function Home() {
+export default function Home({ open, setOpen }) {
   const prog = useProgress();
   const { go, openTrap, openReview, resume, last } = useNav();
-  const [open, setOpen] = useState(null); // 開いている分野（一度に1つ。初期は全部閉じ）
   const [filter, setFilter] = useState('all');
   const [q, setQ] = useState('');
   const [confirmReset, setConfirmReset] = useState(false);

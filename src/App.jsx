@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ProgressProvider, useProgress } from './lib/store.jsx';
 import { NavCtx } from './lib/nav.js';
 import {
@@ -30,6 +30,7 @@ function Main() {
   const initial = useMemo(() => loadPosition((id, s) => { const r = INDEX.get(id); return !!r && (!s || r.stage === s); }), []);
   // view: 'home'（最初に開いたときはここ）| 'work'（STAGE A/B/C）| 'tag' | 'trap' | 'review'
   const [view, setView] = useState('home');
+  const [openSubject, setOpenSubject] = useState(null); // ホームで開いている分野（ホームを出入りしても保つ）
   const [tag, setTag] = useState(null);
   const [trapId, setTrapId] = useState(traps[0]?.id);
   const [tf, setTf] = useState({ subject: '全部', chapter: 'all' });
@@ -69,6 +70,40 @@ function Main() {
   // 「要復習のみ」で入ったときは、STAGE A の一覧をピンの付け外しに合わせて即座に絞り直す
   const listA = useMemo(() => (scope.filter === 'weak' ? base.A.filter((e) => isWeakItem('A', e.item, prog)) : base.A), [base.A, scope.filter, prog]);
   const lists = useMemo(() => ({ ...base, A: listA }), [base, listA]);
+
+  // ---- ブラウザの「戻る」：画面遷移（ホーム・STAGE A/B/C・タグ・ひっかけ・要復習）を履歴に積む。問題の切り替えは積まない ----
+  const skipPush = useRef(false);
+  const histKey = view === 'work' ? `work:${stage}` : view;
+  const stageRef = useRef(stage);
+  stageRef.current = stage;
+  const keyRef = useRef(histKey);
+  keyRef.current = histKey;
+  useEffect(() => {
+    try { window.history.scrollRestoration = 'manual'; } catch { /* 何もしない */ }
+    window.history.replaceState({ view: 'home' }, '');
+    const onPop = (e) => {
+      const s = e.state;
+      const tv = s?.view ?? 'home';
+      const ts = s?.stage;
+      skipPush.current = (tv === 'work' ? `work:${ts ?? stageRef.current}` : tv) !== keyRef.current; // 変わらないなら、次の遷移を飛ばさない
+      setNote(null);
+      if (ts) setStage(ts);
+      setView(tv);
+      toTop();
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+  useEffect(() => {
+    if (skipPush.current) { skipPush.current = false; return; }
+    const cur = window.history.state;
+    const curKey = cur?.view === 'work' ? `work:${cur.stage}` : cur?.view;
+    if (curKey === histKey) return;
+    window.history.pushState({ view, stage: view === 'work' ? stage : undefined }, '');
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [histKey]);
+  // ホームに戻ったら、いつも一番上から表示する（開いていた分野は openSubject で保たれる）
+  useLayoutEffect(() => { if (view === 'home') toTop(); }, [view]);
 
   const nav = useMemo(() => ({
     last,
@@ -199,7 +234,7 @@ function Main() {
     toTop();
   };
 
-  if (view === 'home') return <NavCtx.Provider value={nav}><Home />{sheet}{toastEl(toast)}</NavCtx.Provider>;
+  if (view === 'home') return <NavCtx.Provider value={nav}><Home open={openSubject} setOpen={setOpenSubject} />{sheet}{toastEl(toast)}</NavCtx.Provider>;
   if (view === 'tag') return <NavCtx.Provider value={nav}><TagPage tag={tag} />{sheet}</NavCtx.Provider>;
 
   return (
