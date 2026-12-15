@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Dices, Lightbulb, RotateCcw } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Circle, Dices, Lightbulb, Link2, RotateCcw, Scale, Table2, X, Zap } from 'lucide-react';
 import { useProgress } from '../lib/store.jsx';
 import { useNav } from '../lib/nav.js';
 import {
@@ -10,7 +10,8 @@ import { circ } from '../lib/util.js';
 import { PinBtn, Prose, Seg } from './ui.jsx';
 import { Bar, CountPicker, StageRow } from './Home.jsx';
 
-// 2027直前予想：一覧（forecast）／テーマ詳細（forecast-theme）／⚡時事ケース演習（forecast-case）
+// 2027直前予想：一覧（forecast）／テーマ詳細（forecast-theme）／時事ケース演習（forecast-case）
+// 配色：時事ケース＝淡いアンバー（枠線・淡い背景・Zapアイコン）／基礎ワーク＝青紫（既存アプリの色分け）。濃い面・強いグラデーションは使わない
 const STEP1_IDS = FORECAST_THEMES.filter((t) => t.group === 'step1').map((t) => t.id);
 const STAGE_COLOR = { A: 'bg-sky-500', B: 'bg-indigo-600', C: 'bg-rose-500' };
 
@@ -19,6 +20,11 @@ const BackPill = ({ onClick, children }) => (
     <ChevronLeft className="h-4 w-4" />{children}
   </button>
 );
+// 時事ケースの種類ごとのアイコン（絵文字は使わない）
+const KIND_ICON = { ox: Circle, data_choice: Table2, sort: Scale };
+const KindIcon = ({ type, className = 'h-3.5 w-3.5' }) => { const I = KIND_ICON[type]; return I ? <I className={`${className} shrink-0`} aria-hidden /> : null; };
+const OkMark = ({ className = 'h-4 w-4' }) => <Circle className={`${className} shrink-0`} strokeWidth={3} aria-hidden />;
+const NgMark = ({ className = 'h-4 w-4' }) => <X className={`${className} shrink-0`} strokeWidth={3} aria-hidden />;
 const themeTag = (t) => `${circ(t.no)} ${t.title}`;
 const kindsText = (cases) => [...new Set(cases.map((c) => FORECAST_CASE_KIND[c.type]?.label))].filter(Boolean).join('・');
 
@@ -63,18 +69,25 @@ function ThemeCard({ t, prog, onOpen }) {
   const ct = caseTally(FORECAST_CASES.filter((c) => c.themeId === t.id), prog);
   const f = forecastTally([t.id], prog);
   const hasCases = ct.total > 0;
-  const badge = hasCases ? (ct.ok === ct.total ? '✓ 時事済' : `⚡時事 ${ct.ok}/${ct.total}`) : `残り${f.base.total - f.base.ok}`;
   const done = hasCases && ct.ok === ct.total;
+  // 進捗バーは「時事ケースの進み」（時事ケースがないテーマは基礎ワークの進み）。基礎の大きな分母に埋もれないようにする
+  const bar = hasCases ? ct : f.base;
+  const badge = hasCases
+    ? (done ? <><Check className="h-3 w-3" aria-hidden />時事済</> : <><Zap className="h-3 w-3" aria-hidden />時事 {ct.ok}/{ct.total}</>)
+    : `残り${f.base.total - f.base.ok}`;
   return (
     <button type="button" onClick={onOpen} data-forecast-theme={t.id} className="block w-full rounded-2xl border border-slate-200/80 bg-white px-4 py-3 text-left shadow-sm active:bg-slate-50">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="text-base font-extrabold leading-snug text-slate-900"><span className="mr-1 text-orange-600">{t.no}.</span>{t.title}</p>
+          <p className="text-base font-extrabold leading-snug text-slate-900"><span className="mr-1 text-amber-700">{t.no}.</span>{t.title}</p>
           <p className="mt-0.5 text-xs leading-snug text-slate-500">{t.newsHook}</p>
         </div>
-        <span data-forecast-badge className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-extrabold ${done ? 'bg-emerald-100 text-emerald-800' : 'bg-orange-50 text-orange-700'}`}>{badge}</span>
+        <span data-forecast-badge className={`inline-flex shrink-0 items-center gap-0.5 rounded-full px-2.5 py-1 text-[11px] font-extrabold ${done ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-50 text-amber-800 ring-1 ring-amber-200'}`}>{badge}</span>
       </div>
-      <div className="mt-2"><Bar t={f.all} /></div>
+      <div className="mt-2 flex items-center gap-2">
+        <div className="min-w-0 flex-1"><Bar t={bar} /></div>
+        <span className="shrink-0 text-[11px] font-bold text-slate-600" data-forecast-theme-count>{hasCases ? '時事' : '基礎'} {bar.ok}/{bar.total}問</span>
+      </div>
       <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] font-semibold text-slate-600">
         <span className="min-w-0">{hasCases ? `時事${ct.total}問（${kindsText(t.cases)}）` : '時事ケースなし'}｜基礎 A:{f.A.total}・B:{f.B.total}・C:{f.C.total}・対比:{f.T.total}</span>
         <span className="shrink-0 text-slate-400">›</span>
@@ -94,22 +107,22 @@ export function ForecastList() {
   const btn = 'min-h-12 rounded-xl px-2 text-sm font-extrabold active:scale-95 disabled:opacity-40';
   return (
     <div className="pb-10">
-      <section className="rounded-2xl border-2 border-orange-200 bg-gradient-to-b from-orange-50 to-white p-3.5" data-forecast-card="cases">
-        <h2 className="text-base font-extrabold text-orange-900">⚡ 動画のピンポイント題材をまとめて試す</h2>
-        <p className="mt-0.5 text-xs text-orange-800/80">2025〜2026年の時事ケースを、正誤・データ読み取り・仕分けの3形式で一気に解きます。</p>
-        {all === 0 && <p className="mt-2 text-xs font-bold text-orange-700">時事ケースは準備中です。</p>}
+      <section className="rounded-2xl border border-amber-200 bg-amber-50/60 p-3.5" data-forecast-card="cases">
+        <h2 className="flex items-start gap-1.5 text-base font-extrabold leading-snug text-slate-900"><Zap className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden /><span className="min-w-0">動画のピンポイント題材をまとめて試す</span></h2>
+        <p className="mt-0.5 text-xs text-slate-600">2025〜2026年の時事ケースを、正誤・データ読み取り・仕分けの3形式で一気に解きます。</p>
+        {all === 0 && <p className="mt-2 text-xs font-bold text-amber-800">時事ケースは準備中です。</p>}
         <div className="mt-3 grid grid-cols-2 gap-2">
-          <button type="button" disabled={remain === 0} data-forecast-run="unmastered" onClick={() => openForecastCases({ unmasteredOnly: true })} className={`${btn} bg-gradient-to-r from-orange-600 to-rose-600 text-white shadow-md`}>未習得だけ（{remain}問）</button>
-          <button type="button" disabled={all === 0} data-forecast-run="all" onClick={() => openForecastCases({})} className={`${btn} border border-orange-300 bg-white text-orange-800`}>全{all}問を通す</button>
+          <button type="button" disabled={remain === 0} data-forecast-run="unmastered" onClick={() => openForecastCases({ unmasteredOnly: true })} className={`${btn} bg-indigo-600 text-white`}>未習得だけ（{remain}問）</button>
+          <button type="button" disabled={all === 0} data-forecast-run="all" onClick={() => openForecastCases({})} className={`${btn} border border-amber-300 bg-white text-slate-700`}>全{all}問を通す</button>
         </div>
       </section>
 
-      <section className="mt-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4" data-forecast-card="random">
-        <h2 className="flex items-center gap-1.5 text-base font-extrabold text-emerald-900"><Dices className="h-4 w-4" />🎲 予想テーマから基礎ワークをランダム出題</h2>
-        <p className="mt-0.5 text-xs text-emerald-800/80">該当する問題だけから、STAGE A／B／C を選んで出します。</p>
+      <section className="mt-3 rounded-2xl border border-indigo-200 bg-indigo-50/60 p-4" data-forecast-card="random">
+        <h2 className="flex items-start gap-1.5 text-base font-extrabold leading-snug text-slate-900"><Dices className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" aria-hidden /><span className="min-w-0">予想テーマから基礎ワークをランダム出題</span></h2>
+        <p className="mt-0.5 text-xs text-slate-600">該当する問題だけから、STAGE A／B／C を選んで出します。</p>
         <div className="mt-3 grid grid-cols-2 gap-2">
-          <button type="button" data-forecast-random="step1" onClick={() => setRandom({ label: `鉄板${STEP1_IDS.length}テーマ`, themeIds: STEP1_IDS })} className={`${btn} bg-emerald-600 text-white`}>鉄板{STEP1_IDS.length}テーマ</button>
-          <button type="button" data-forecast-random="core" onClick={() => setRandom({ label: `全${FORECAST_CORE_IDS.length}テーマ`, themeIds: FORECAST_CORE_IDS })} className={`${btn} border border-emerald-300 bg-white text-emerald-800`}>全{FORECAST_CORE_IDS.length}テーマ</button>
+          <button type="button" data-forecast-random="step1" onClick={() => setRandom({ label: `鉄板${STEP1_IDS.length}テーマ`, themeIds: STEP1_IDS })} className={`${btn} bg-indigo-600 text-white`}>鉄板{STEP1_IDS.length}テーマ</button>
+          <button type="button" data-forecast-random="core" onClick={() => setRandom({ label: `全${FORECAST_CORE_IDS.length}テーマ`, themeIds: FORECAST_CORE_IDS })} className={`${btn} border border-indigo-300 bg-white text-slate-700`}>全{FORECAST_CORE_IDS.length}テーマ</button>
         </div>
       </section>
       {random && <RandomSheet {...random} onClose={() => setRandom(null)} />}
@@ -120,8 +133,8 @@ export function ForecastList() {
         const isOpen = !!open[g.id];
         return (
           <section key={g.id} className="mt-5" data-forecast-group={g.id}>
-            <button type="button" aria-expanded={isOpen} onClick={() => setOpen(g.id)} className="flex min-h-11 w-full items-center justify-between gap-2 px-1 text-left">
-              <span><span className="text-sm font-extrabold text-slate-800">{g.label}</span><span className="ml-2 text-[11px] font-medium text-slate-500">{g.desc}</span></span>
+            <button type="button" aria-expanded={isOpen} onClick={() => setOpen(g.id)} className="flex min-h-11 w-full items-center justify-between gap-2 px-1 py-1 text-left">
+              <span className="min-w-0 [word-break:auto-phrase]"><span className="block text-sm font-extrabold leading-snug text-slate-800 text-balance">{g.label}</span><span className="mt-0.5 block text-[11px] font-medium leading-snug text-slate-500 text-balance">{g.desc}</span></span>
               <ChevronRight className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${isOpen ? 'rotate-90' : ''}`} aria-hidden />
             </button>
             {isOpen && <div className="mt-1 space-y-2">{themes.map((t) => <ThemeCard key={t.id} t={t} prog={prog} onOpen={() => openForecastTheme(t.id)} />)}</div>}
@@ -145,7 +158,7 @@ function VideoChips({ t }) {
     <div className="mt-3 flex flex-wrap gap-1.5" data-forecast-videos>
       {chips.map(({ v, m }) => (
         <a key={`${v.ref}:${v.startSec}`} href={`https://youtu.be/${m.videoId}?t=${v.startSec}`} target="_blank" rel="noopener noreferrer"
-          className={`inline-flex min-h-9 items-center gap-1 rounded-full border px-3 py-1.5 text-[11px] font-bold active:opacity-70 ${m.short?.startsWith('時事FINAL') ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-rose-200 bg-white text-rose-700'}`}>
+          className={`inline-flex min-h-9 items-center gap-1 rounded-full border px-3 py-1.5 text-[11px] font-bold active:opacity-70 ${m.short?.startsWith('時事FINAL') ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-slate-200 bg-white text-slate-700'}`}>
           ▶ {m.short}{v.label ? `｜${v.label}` : ''}{mmss(v.startSec)}
         </a>
       ))}
@@ -187,15 +200,15 @@ export function ForecastTheme({ themeId }) {
     <div className="pb-10">
       <BackPill onClick={openForecast}>直前予想一覧に戻る</BackPill>
 
-      <section className="rounded-2xl border-2 border-orange-200 bg-gradient-to-b from-orange-50 to-white p-3.5" data-forecast-step="1">
+      <section className="rounded-2xl border border-amber-200 bg-amber-50/60 p-3.5" data-forecast-step="1">
         <div className="flex items-center justify-between gap-2">
-          <span className="rounded-full bg-orange-600 px-3 py-1 text-xs font-extrabold text-white">STEP 1：ピンポイント題材を試す</span>
-          <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-extrabold ${cases.length > 0 && ct.ok === ct.total ? 'bg-emerald-100 text-emerald-800' : 'bg-orange-50 text-orange-700'}`} data-forecast-mastered>{ct.ok}／{ct.total} 習得</span>
+          <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-3 py-1 text-xs font-extrabold text-amber-900 ring-1 ring-amber-200"><Zap className="h-3.5 w-3.5" aria-hidden />STEP 1：ピンポイント題材を試す</span>
+          <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-extrabold ${cases.length > 0 && ct.ok === ct.total ? 'bg-emerald-100 text-emerald-800' : 'bg-white text-amber-800 ring-1 ring-amber-200'}`} data-forecast-mastered>{ct.ok}／{ct.total} 習得</span>
         </div>
-        <h2 className="mt-2 text-lg font-extrabold leading-snug text-orange-950">{circ(t.no)} {t.title}</h2>
-        <p className="mt-0.5 text-sm leading-snug text-orange-900">{t.newsHook}</p>
+        <h2 className="mt-2 text-lg font-extrabold leading-snug text-slate-900">{circ(t.no)} {t.title}</h2>
+        <p className="mt-0.5 text-sm leading-snug text-slate-700">{t.newsHook}</p>
         <ul className="mt-2 space-y-1">
-          {t.checkPoints.map((p) => <li key={p} className="flex gap-1.5 text-sm leading-snug text-slate-800"><span className="text-orange-600">✔</span><span className="min-w-0 flex-1">{p}</span></li>)}
+          {t.checkPoints.map((p) => <li key={p} className="flex gap-1.5 text-sm leading-snug text-slate-800"><Check className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden /><span className="min-w-0 flex-1">{p}</span></li>)}
         </ul>
 
         {cases.length > 0 ? (
@@ -204,30 +217,30 @@ export function ForecastTheme({ themeId }) {
               {cases.map((c) => {
                 const k = FORECAST_CASE_KIND[c.type];
                 const st = caseStatus(c, prog);
-                const tone = st === 'ok' ? 'border-emerald-200 bg-emerald-50' : st === 'wrong' || st === 'pin' ? 'border-amber-300 bg-white' : 'border-orange-200 bg-white';
+                const tone = st === 'ok' ? 'border-emerald-200 bg-emerald-50' : st === 'wrong' || st === 'pin' ? 'border-amber-300 bg-white' : 'border-amber-200 bg-white';
                 return (
                   <button key={c.id} type="button" data-forecast-case-btn={c.id} data-status={st} onClick={() => openForecastCases({ themeIds: ids, themeId, startId: c.id })}
                     className={`flex min-h-11 w-full items-center gap-2 rounded-xl border px-3 py-2 text-left active:opacity-70 ${tone}`}>
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-center gap-1.5">
-                        <span className="rounded-md bg-orange-600 px-1.5 py-0.5 text-[10px] font-extrabold text-white">{k?.badge}</span>
-                        <span className="rounded-md bg-orange-100 px-1.5 py-0.5 text-[10px] font-extrabold text-orange-800">{c.tag}</span>
+                        <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-900"><KindIcon type={c.type} className="h-3 w-3" />{k?.badge}</span>
+                        <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-extrabold text-slate-700">{c.tag}</span>
                         {st === 'ok' && <span className="text-xs font-extrabold text-emerald-600" aria-label="習得済み">✓</span>}
                       </span>
                       <span className="mt-0.5 block text-sm font-bold leading-snug text-slate-800">{c.title}</span>
                     </span>
-                    <span className="shrink-0 text-xs font-extrabold text-orange-700">試す ›</span>
+                    <span className="shrink-0 text-xs font-extrabold text-amber-800">試す ›</span>
                   </button>
                 );
               })}
             </div>
             <button type="button" data-forecast-run-theme onClick={() => openForecastCases({ themeIds: ids, themeId, startId: remainCases[0]?.id })}
-              className="mt-3 min-h-12 w-full rounded-2xl bg-gradient-to-r from-orange-600 to-rose-600 px-3 text-sm font-extrabold text-white shadow-md active:scale-95">
-              ⚡ このテーマの時事ケースをまとめて解く（{ct.total}問） ›
+              className="mt-3 flex min-h-12 w-full items-center justify-center gap-1.5 rounded-2xl bg-indigo-600 px-3 text-sm font-extrabold text-white active:scale-95">
+              <Zap className="h-4 w-4 shrink-0" aria-hidden />このテーマの時事ケースをまとめて解く（{ct.total}問） ›
             </button>
           </>
         ) : (
-          <p className="mt-3 rounded-xl bg-white/70 px-3 py-2 text-xs font-bold text-orange-800">このテーマの時事ケースは準備中です。下の基礎ワークから、該当する問題だけを解けます。</p>
+          <p className="mt-3 rounded-xl bg-white/70 px-3 py-2 text-xs font-bold text-amber-900">このテーマの時事ケースは準備中です。下の基礎ワークから、該当する問題だけを解けます。</p>
         )}
         <VideoChips t={t} />
       </section>
@@ -242,7 +255,7 @@ export function ForecastTheme({ themeId }) {
           <button type="button" disabled={tViews.length === 0} data-stage-row="T" data-forecast-trap onClick={() => openTrap(null, { trapIds: tViews.flatMap((v) => v.origIds), label: t.title, fOrigin: { kind: 'forecast-theme', label: `‹ ${t.title}に戻る` } })}
             className="block w-full rounded-2xl border border-slate-200/80 bg-white px-4 py-3 text-left shadow-sm active:bg-slate-50 disabled:opacity-40">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-base font-bold"><span className="mr-2 rounded-md bg-violet-600 px-2 py-0.5 text-xs text-white">⚖ 対比</span>ひっかけ対比</span>
+              <span className="text-base font-bold"><span className="mr-2 inline-flex items-center gap-1 rounded-md bg-violet-100 px-2 py-0.5 align-middle text-xs font-bold text-violet-800"><Scale className="h-3.5 w-3.5" aria-hidden />対比</span>ひっかけ対比</span>
               <span className="shrink-0 text-sm text-slate-600">{tViews.length}セット ›</span>
             </div>
             <div className="mt-2"><Bar t={tT} /></div>
@@ -272,12 +285,14 @@ export function ForecastTheme({ themeId }) {
 }
 
 // ---------------------------------------------------------------------------
-// ⚡ 時事ケース演習
+// 時事ケース演習
 //   選んだ答えの画面状態は、この画面を離れて（橋渡しで work / trap へ行って）戻ってきても残す。
 //   進捗（✓OK・✕・📌）の記録とは別物：記録が無くなっていたら（リセット・まちがい消去）画面状態も捨てる
 // ---------------------------------------------------------------------------
 const NUM = /^[＋+−\-]?\d[\d,.]*\s*(?:[%％兆億万円]|兆円|億円|万円)?$/;
 const CASE_STATE = new Map();
+// 要復習などから開くとき、前回の画面状態（選んだ答え・解説）を捨てて、すぐ解き直せる状態にする
+export const resetCaseState = (id) => { CASE_STATE.delete(id); };
 function useCaseState(c, prog) {
   const [st, setSt] = useState(() => {
     const s = CASE_STATE.get(c.id);
@@ -297,7 +312,7 @@ function useCaseState(c, prog) {
 
 const Fix = ({ span, fix }) => (
   <span className="mx-0.5 inline">
-    <s className="rounded bg-rose-100 px-0.5 text-rose-700 line-through">{span}</s>
+    <s className="rounded bg-rose-50 px-0.5 text-rose-700 line-through">{span}</s>
     <b className="ml-1 rounded bg-emerald-100 px-1.5 py-0.5 font-extrabold text-emerald-800">➔ {fix}</b>
   </span>
 );
@@ -312,8 +327,8 @@ function CaseHead({ c, theme, pin }) {
   return (
     <div className="mb-2 flex items-start justify-between gap-2">
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="rounded-full bg-orange-600 px-3 py-1 text-xs font-bold text-white">{k?.badge}</span>
-        <span className="rounded-full bg-orange-100 px-2.5 py-1 text-xs font-bold text-orange-800">{c.tag}</span>
+        <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-900 ring-1 ring-amber-200"><KindIcon type={c.type} />{k?.badge}</span>
+        <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-700">{c.tag}</span>
         {theme && <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-600">{themeTag(theme)}</span>}
       </div>
       {pin}
@@ -329,7 +344,7 @@ function Bridge({ c }) {
     <div className="animate-fade-in mt-3 space-y-2" data-forecast-bridge>
       {list.map((b, i) => (
         <button key={i} type="button" onClick={() => openBridge(c, b)} className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-left text-sm font-bold text-indigo-800 active:bg-indigo-100">
-          <span>🔗 {b.label}</span><ChevronRight className="h-4 w-4 shrink-0" />
+          <span className="flex min-w-0 items-center gap-1.5"><Link2 className="h-4 w-4 shrink-0" aria-hidden />{b.label}</span><ChevronRight className="h-4 w-4 shrink-0" />
         </button>
       ))}
     </div>
@@ -338,7 +353,7 @@ function Bridge({ c }) {
 
 const Explain = ({ why, sourceNote }) => (
   <div className="animate-fade-in mt-3 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm leading-relaxed text-slate-800" data-forecast-explain>
-    <p className="flex gap-1.5"><span className="shrink-0">💡</span><Prose text={why} className="min-w-0" /></p>
+    <p className="flex gap-1.5"><Lightbulb className="mt-1 h-4 w-4 shrink-0 text-amber-600" aria-hidden /><Prose text={why} className="min-w-0" /></p>
     {sourceNote && <p className="mt-1.5 text-[11px] text-slate-500">{sourceNote}</p>}
   </div>
 );
@@ -346,7 +361,7 @@ const Retry = ({ onClick }) => (
   <button type="button" data-forecast-retry onClick={onClick} className="mt-3 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-2xl border border-slate-200 bg-white text-sm font-bold text-slate-600 active:bg-slate-50"><RotateCcw className="h-4 w-4" />解き直す（選択と解説をリセット）</button>
 );
 const ResultBanner = ({ ok }) => (
-  <p data-forecast-result={ok ? 'ok' : 'ng'} className={`animate-fade-in mt-3 rounded-xl p-3 text-center font-bold ${ok ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'}`}>{ok ? '⭕ 正解！' : '❌ 不正解'}</p>
+  <p data-forecast-result={ok ? 'ok' : 'ng'} className={`animate-fade-in mt-3 flex items-center justify-center gap-1.5 rounded-xl p-3 text-center font-bold ${ok ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'}`}>{ok ? <><OkMark />正解！</> : <><NgMark />不正解</>}</p>
 );
 
 // ox：正しい／誤り
@@ -360,7 +375,7 @@ function OxCase({ c, theme }) {
   const btn = (v, label, tone) => {
     let cls = tone;
     if (done) cls = v === c.answer ? 'border-emerald-500 bg-emerald-50 text-emerald-800' : st.picked === v ? 'border-rose-400 bg-rose-50 text-rose-800' : 'border-slate-200 bg-white text-slate-400';
-    return <button type="button" disabled={done} data-forecast-ox={v ? 'yes' : 'no'} onClick={() => pick(v)} className={`min-h-14 rounded-2xl border-2 text-base font-extrabold transition-all active:scale-95 ${cls}`}>{label}</button>;
+    return <button type="button" disabled={done} data-forecast-ox={v ? 'yes' : 'no'} onClick={() => pick(v)} className={`flex min-h-14 items-center justify-center gap-1.5 rounded-2xl border-2 text-base font-extrabold transition-all active:scale-95 ${cls}`}>{label}</button>;
   };
   return (
     <div data-forecast-case={c.id}>
@@ -370,8 +385,8 @@ function OxCase({ c, theme }) {
         <p className="text-base font-bold leading-loose text-slate-900"><WithFix text={c.q} span={c.errSpan} fix={c.fixSpan} show={done && c.answer === false} /></p>
       </div>
       <div className="mt-3 grid grid-cols-2 gap-2.5">
-        {btn(true, '⭕ 正しい', 'border-slate-200 bg-white text-slate-800')}
-        {btn(false, '❌ 誤り', 'border-slate-200 bg-white text-slate-800')}
+        {btn(true, <><OkMark />正しい</>, 'border-slate-200 bg-white text-slate-800')}
+        {btn(false, <><NgMark />誤り</>, 'border-slate-200 bg-white text-slate-800')}
       </div>
       {done && (<>
         <ResultBanner ok={ok} />
@@ -425,11 +440,12 @@ function DataChoiceCase({ c, theme }) {
               {done && (
                 <>
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs font-bold">
-                    {isAns && <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-white">⭕ 正解</span>}
-                    {isBad && <span className="rounded-full bg-rose-600 px-2 py-0.5 text-white">❌ あなたの選択</span>}
-                    <span className={`rounded-full px-2 py-0.5 ${ch.n === c.correct ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>{ch.n === c.correct ? '正しい文' : '誤りの文'}</span>
+                    {isAns && <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2 py-0.5 text-white"><OkMark className="h-3 w-3" />正解</span>}
+                    {isBad && <span className="inline-flex items-center gap-1 rounded-full bg-rose-500 px-2 py-0.5 text-white"><NgMark className="h-3 w-3" />あなたの選択</span>}
+                    {/* 「正しい文／誤りの文」は選択肢の文の真偽（ok）どおり。正解（correct）は「誤っているものを選べ」だと誤りの文になる */}
+                    <span className={`rounded-full px-2 py-0.5 ${ch.ok ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>{ch.ok ? '正しい文' : '誤りの文'}</span>
                   </div>
-                  {ch.note && <p className="animate-fade-in mt-2 flex gap-1.5 border-t border-slate-200/70 pt-2 text-sm leading-relaxed text-slate-700"><span className="shrink-0">{ch.n === c.correct ? '💡' : '※'}</span><span className="min-w-0 flex-1"><Prose text={ch.note} /></span></p>}
+                  {ch.note && <p className="animate-fade-in mt-2 flex gap-1.5 border-t border-slate-200/70 pt-2 text-sm leading-relaxed text-slate-700"><span className="shrink-0">{ch.n === c.correct ? <Lightbulb className="mt-1 h-4 w-4 text-amber-600" aria-hidden /> : '※'}</span><span className="min-w-0 flex-1"><Prose text={ch.note} /></span></p>}
                 </>
               )}
             </div>
@@ -446,44 +462,52 @@ function DataChoiceCase({ c, theme }) {
   );
 }
 
-// sort：仕分けボード（Trap.jsx の対比ボードと同じ見た目）
+// sort：仕分けボード（Trap.jsx の対比ボードと同じ見た目）。見出しは淡い面＋濃い文字（読みやすさ優先）
 const TONE = [
-  { chip: 'border-indigo-300 bg-indigo-50 text-indigo-800', head: 'bg-indigo-600 text-white', col: 'border-indigo-200 bg-indigo-50/60' },
-  { chip: 'border-rose-300 bg-rose-50 text-rose-800', head: 'bg-rose-600 text-white', col: 'border-rose-200 bg-rose-50/60' },
-  { chip: 'border-emerald-300 bg-emerald-50 text-emerald-800', head: 'bg-emerald-600 text-white', col: 'border-emerald-200 bg-emerald-50/60' },
+  { chip: 'border-indigo-300 bg-indigo-50 text-indigo-800', head: 'bg-indigo-100 text-indigo-900', col: 'border-indigo-200 bg-indigo-50/50' },
+  { chip: 'border-amber-300 bg-amber-50 text-amber-900', head: 'bg-amber-100 text-amber-900', col: 'border-amber-200 bg-amber-50/50' },
+  { chip: 'border-emerald-300 bg-emerald-50 text-emerald-800', head: 'bg-emerald-100 text-emerald-900', col: 'border-emerald-200 bg-emerald-50/50' },
 ];
 
+// 習得の条件：設問ごとに「その場で最初に選んだ答えが正解」のときだけ習得済み（✓OK）。まちがえたあとの選び直しは習得に数えない。
+//   習得にしたいときは「解き直す」で設問を最初の状態に戻し、1回で正解する
 function SortPrompt({ c, p, i, ps, onPick, onRetry }) {
   const prog = useProgress();
   const [shake, setShake] = useState(null);
   const k = `${c.id}#${i}`;
   const pinned = prog.mark[k] === 'pin';
-  const bad = ps?.bad ?? [];
   const solved = !!ps?.solved;
   const tries = ps?.tries ?? 0;
+  const mastered = prog.mark[k] === 'ok' && !prog.wrong[k];
   return (
     <div className="border-b border-slate-200 pb-5 last:border-b-0" data-forecast-prompt={i}>
       <div className="mb-3 flex items-start justify-between gap-2">
-        <p className="text-base font-bold leading-relaxed text-slate-800"><span className="mr-1 text-orange-600">Q{i + 1}</span><Prose text={p.q} /></p>
+        <p className="text-base font-bold leading-relaxed text-slate-800"><span className="mr-1 text-amber-700">Q{i + 1}</span><Prose text={p.q} /></p>
         <PinBtn small on={pinned} onClick={() => prog.pin(k, !pinned)} />
       </div>
       <div className="flex flex-wrap gap-2">
         {c.cols.map((col, j) => {
+          // まちがえた選択肢に色や取り消し線は残さない（次の選び直しのヒントにしない）
           let cls = `${TONE[j % 3].chip} active:scale-95`;
           if (solved && col === p.ans) cls = 'border-emerald-500 bg-emerald-600 text-white';
-          else if (solved || bad.includes(col)) cls = 'border-slate-200 bg-slate-50 text-slate-400 line-through';
+          else if (solved) cls = 'border-slate-200 bg-slate-50 text-slate-500';
           return (
-            <button key={col} type="button" data-forecast-col={col} disabled={solved || bad.includes(col)}
+            <button key={col} type="button" data-forecast-col={col} disabled={solved}
               onClick={() => { if (col !== p.ans) { setShake(col); setTimeout(() => setShake(null), 400); } onPick(col); }}
               className={`min-h-12 rounded-xl border px-4 py-2 text-sm font-bold transition-all ${cls} ${shake === col ? 'animate-shake' : ''}`}>{col}</button>
           );
         })}
       </div>
-      {tries > 0 && !solved && <p className="animate-fade-in mt-2 text-sm font-bold text-rose-600">❌ 違います。もう一度選べます</p>}
+      {tries > 0 && !solved && <p className="animate-fade-in mt-2 flex items-center gap-1 text-sm font-bold text-rose-600"><NgMark className="h-4 w-4" />違います。もう一度選べます</p>}
       {solved && (
         <div className="animate-fade-in mt-3 space-y-2">
-          <p className="text-sm font-bold text-emerald-700">⭕ 正解：{p.ans}</p>
-          {tries > 0 && <button type="button" data-forecast-prompt-retry onClick={onRetry} className="min-h-10 rounded-xl border border-indigo-200 bg-white px-3 text-xs font-bold text-indigo-700 active:bg-indigo-50">解き直す（正解すると習得済みに数えます）</button>}
+          <p className="flex items-center gap-1 text-sm font-bold text-emerald-700"><OkMark />正解：{p.ans}</p>
+          {tries > 0 && !mastered && (
+            <>
+              <p data-forecast-prompt-pending className="text-xs font-bold text-amber-800">まちがえたあとの選び直しは、習得済みに数えません。</p>
+              <button type="button" data-forecast-prompt-retry onClick={onRetry} className="min-h-10 rounded-xl border border-indigo-200 bg-white px-3 text-xs font-bold text-indigo-700 active:bg-indigo-50">解き直す（1回で正解すると習得済みに数えます）</button>
+            </>
+          )}
         </div>
       )}
     </div>
@@ -500,15 +524,21 @@ function SortCase({ c, theme }) {
     const tries = cur?.tries ?? 0;
     const k = `${c.id}#${i}`;
     if (col === c.prompts[i].ans) {
-      if (tries === 0) prog.answer(k, true);
-      update((s) => ({ p: { ...(s?.p ?? {}), [i]: { bad: cur?.bad ?? [], tries, solved: true } } }));
+      if (tries === 0) prog.answer(k, true); // 最初の答えが正解のときだけ習得（✓OK）
+      update((s) => ({ p: { ...(s?.p ?? {}), [i]: { tries, solved: true } } }));
     } else {
       if (tries === 0) prog.answer(k, false);
-      update((s) => ({ p: { ...(s?.p ?? {}), [i]: { bad: [...(cur?.bad ?? []), col], tries: tries + 1, solved: false } } }));
+      update((s) => ({ p: { ...(s?.p ?? {}), [i]: { tries: tries + 1, solved: false } } }));
     }
   };
   const retryPrompt = (i) => update((s) => { const p = { ...(s?.p ?? {}) }; delete p[i]; return Object.keys(p).length ? { p } : null; });
   const allDone = c.prompts.every((_, i) => pm[i]?.solved);
+  const allMastered = c.prompts.every((_, i) => { const k = `${c.id}#${i}`; return prog.mark[k] === 'ok' && !prog.wrong[k]; });
+  const retryMissed = () => update((s) => {
+    const p = { ...(s?.p ?? {}) };
+    c.prompts.forEach((_, i) => { const k = `${c.id}#${i}`; if (!(prog.mark[k] === 'ok' && !prog.wrong[k])) delete p[i]; });
+    return Object.keys(p).length ? { p } : null;
+  });
   return (
     <div data-forecast-case={c.id}>
       <CaseHead c={c} theme={theme} />
@@ -520,9 +550,9 @@ function SortCase({ c, theme }) {
           return (
             <div key={col} className={`min-h-24 rounded-2xl border p-2 ${TONE[j % 3].col} ${c.cols.length === 3 && j === 2 ? 'col-span-2' : ''}`}>
               <div className={`mb-2 rounded-lg px-1.5 py-1.5 text-center text-sm font-extrabold ${TONE[j % 3].head}`}>{col}</div>
-              {got.length === 0 && <p className="px-1 text-center text-[11px] text-slate-400">まだ空です</p>}
+              {got.length === 0 && <p className="px-1 text-center text-[11px] font-semibold text-slate-500">まだ空です</p>}
               {got.map(({ p, i }) => (
-                <div key={i} className="animate-fade-in mb-1.5 rounded-lg bg-white/90 p-2 text-xs leading-relaxed text-slate-700 shadow-sm">
+                <div key={i} className="animate-fade-in mb-1.5 rounded-lg bg-white p-2 text-xs leading-relaxed text-slate-800 shadow-sm">
                   <b className="block text-slate-900">{p.q}</b><Prose text={p.why} />
                 </div>
               ))}
@@ -534,7 +564,15 @@ function SortCase({ c, theme }) {
         {c.prompts.map((p, i) => <SortPrompt key={i} c={c} p={p} i={i} ps={pm[i]} onPick={(col) => pick(i, col)} onRetry={() => retryPrompt(i)} />)}
       </div>
       {allDone && (<>
-        <p data-forecast-sort-done className="animate-fade-in mt-3 rounded-xl bg-emerald-50 p-3 text-center font-bold text-emerald-800">⭕ 全部仕分けできました</p>
+        {allMastered ? (
+          <p data-forecast-sort-done className="animate-fade-in mt-3 flex items-center justify-center gap-1.5 rounded-xl bg-emerald-50 p-3 text-center font-bold text-emerald-800"><OkMark />全部仕分けできました</p>
+        ) : (
+          <div data-forecast-sort-pending className="animate-fade-in mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm font-bold text-amber-900">
+            <p>仕分けは終わりましたが、まちがえた設問は習得済みになっていません。</p>
+            <p className="mt-1 text-xs font-semibold text-amber-800">習得は、その場で最初に選んだ答えが正解のときだけ数えます。</p>
+            <button type="button" data-forecast-retry-missed onClick={retryMissed} className="mt-2 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-indigo-200 bg-white text-sm font-bold text-indigo-700 active:bg-indigo-50"><RotateCcw className="h-4 w-4" />習得できていない設問を解き直す</button>
+          </div>
+        )}
         {c.sourceNote && <p className="mt-2 text-[11px] text-slate-500">{c.sourceNote}</p>}
         <Bridge c={c} />
         <Retry onClick={() => update(null)} />
@@ -545,20 +583,27 @@ function SortCase({ c, theme }) {
 
 const CASE_VIEWS = { ox: OxCase, data_choice: DataChoiceCase, sort: SortCase };
 
-// ケース切替（アクティブは orange-600。横断のときはテーマ番号付き、習得済みは ✓）
+// ケース切替（アクティブは indigo-600＝既存の選択色。横断のときはテーマ番号付き、習得済みは ✓）
 function CasePills({ items, activeId, onPick }) {
   const ref = useRef(null);
-  useLayoutEffect(() => {
+  // 現在のチップが見える位置へ寄せる。offsetLeft は「位置を持つ親」基準なので使わず、実際の座標の差で求める
+  //（画面が広いとき、親までの余白ぶんずれて、現在のチップが画面の外になっていた）
+  const place = () => {
     const box = ref.current;
     const el = box?.querySelector('[aria-current="true"]');
-    if (box && el) box.scrollLeft = Math.max(0, el.offsetLeft - (box.clientWidth - el.offsetWidth) / 2);
-  }, [activeId]);
+    if (!box || !el) return;
+    const b = box.getBoundingClientRect();
+    const e = el.getBoundingClientRect();
+    box.scrollLeft = Math.max(0, box.scrollLeft + (e.left - b.left) - (box.clientWidth - e.width) / 2);
+  };
+  // 描画の直後と、幅が落ち着いたあとの2回そろえる
+  useLayoutEffect(() => { place(); const id = requestAnimationFrame(place); return () => cancelAnimationFrame(id); }, [activeId, items.length]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div ref={ref} className="no-scrollbar -mx-4 mb-1 flex items-center gap-1.5 overflow-x-auto px-4 pb-1.5" data-forecast-pills>
+    <div ref={ref} className="no-scrollbar relative -mx-4 mb-1 flex items-center gap-1.5 overflow-x-auto px-4 pb-1.5" data-forecast-pills>
       {items.map((t) => (
         <button key={t.id} type="button" onClick={() => onPick(t.id)} aria-current={activeId === t.id}
-          className={`min-h-9 shrink-0 rounded-full px-3 text-xs font-extrabold transition-colors ${activeId === t.id ? 'bg-orange-600 text-white' : t.done ? 'bg-emerald-100 text-emerald-800' : 'bg-white text-slate-600 ring-1 ring-slate-200'}`}>
-          {t.label}{t.done ? ' ✓' : ''}
+          className={`inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full px-3 text-xs font-extrabold transition-colors ${activeId === t.id ? 'bg-indigo-600 text-white' : t.done ? 'bg-emerald-100 text-emerald-800' : 'bg-white text-slate-600 ring-1 ring-slate-200'}`}>
+          {t.type && <KindIcon type={t.type} className="h-3 w-3" />}{t.label}{t.done && <Check className="h-3 w-3 shrink-0" aria-label="習得済み" />}
         </button>
       ))}
     </div>
@@ -576,7 +621,7 @@ export function ForecastCase({ scope, activeId, setActiveId, onBack }) {
   const pills = cases.map((x) => {
     const n = (ordinal.get(x.themeId) ?? 0) + 1;
     ordinal.set(x.themeId, n);
-    return { x, label: scope.cross ? `${circ(FORECAST_MAP.get(x.themeId).no)}・${n}` : `${FORECAST_CASE_KIND[x.type]?.icon ?? ''}${n}` };
+    return { x, type: scope.cross ? null : x.type, label: scope.cross ? `${circ(FORECAST_MAP.get(x.themeId).no)}・${n}` : `${n}` };
   });
   const go = (d) => { setActiveId(cases[Math.min(cases.length - 1, Math.max(0, i + d))].id); window.scrollTo?.({ top: 0, behavior: 'auto' }); };
   const View = CASE_VIEWS[c.type];
@@ -584,27 +629,16 @@ export function ForecastCase({ scope, activeId, setActiveId, onBack }) {
   return (
     <div className="pb-8">
       <BackPill onClick={onBack}>{scope.themeId ? `${FORECAST_MAP.get(scope.themeId)?.title}に戻る` : '直前予想一覧に戻る'}</BackPill>
-      <CasePills items={pills.map((p) => ({ id: p.x.id, label: p.label, done: isCaseMastered(p.x, prog) }))} activeId={c.id}
+      <CasePills items={pills.map((p) => ({ id: p.x.id, type: p.type, label: p.label, done: isCaseMastered(p.x, prog) }))} activeId={c.id}
         onPick={(id) => { setActiveId(id); window.scrollTo?.({ top: 0, behavior: 'auto' }); }} />
       <p className="mb-2 text-right text-[11px] font-bold text-slate-400" data-forecast-position>{i + 1}／{cases.length}</p>
       {View && <View key={c.id} c={c} theme={scope.cross ? theme : null} />}
       <div className="mt-6 grid grid-cols-2 gap-2" data-forecast-case-nav>
         <button type="button" disabled={i === 0} onClick={() => go(-1)} className="flex min-h-12 items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white text-sm font-bold text-slate-700 active:bg-slate-50 disabled:opacity-30"><ChevronLeft className="h-4 w-4" />前のケース</button>
         {last
-          ? <button type="button" data-forecast-finish onClick={onBack} className="flex min-h-12 items-center justify-center gap-1 rounded-xl bg-emerald-600 text-sm font-bold text-white active:scale-95">✓ 完了して戻る</button>
+          ? <button type="button" data-forecast-finish onClick={onBack} className="flex min-h-12 items-center justify-center gap-1 rounded-xl bg-emerald-600 text-sm font-bold text-white active:scale-95"><Check className="h-4 w-4" aria-hidden />完了して戻る</button>
           : <button type="button" data-forecast-next onClick={() => go(1)} className="flex min-h-12 items-center justify-center gap-1 rounded-xl bg-indigo-600 text-sm font-bold text-white active:scale-95">次のケース<ChevronRight className="h-4 w-4" /></button>}
       </div>
     </div>
   );
-}
-
-// 時事ケースの範囲の進捗（小問の数：sort は設問ごと）。ヘッダー用
-export function caseUnitsTally(ids, prog) {
-  let ok = 0, total = 0;
-  for (const id of ids) {
-    const c = FORECAST_CASE_MAP.get(id);
-    if (!c) continue;
-    for (const k of caseUnitKeys(c)) { total++; if (prog.mark[k] === 'ok' && !prog.wrong[k]) ok++; }
-  }
-  return { ok, total };
 }

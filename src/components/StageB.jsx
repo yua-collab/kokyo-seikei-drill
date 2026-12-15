@@ -46,12 +46,13 @@ function Cap({ b, text, mode, state, active, shaking, pinned, free, hasExp, expS
   const l = lab(b.id);
   const pre = ''; // 下線部の (a) の印は、本文側の帯（rich.jsx）に1つだけ出す
   // 長い答えでも画面の幅からはみ出さない（min(…, 100%)）。はみ出す分はカプセルの中で折り返す
+  // showAnswer は、下の tools（ピン留めの条件）より前に宣言する（const の宣言前参照＝TDZ の ReferenceError で、赤シートの画面が真っ白になっていた）
+  const showAnswer = mode === 'sheet' ? state === 'open' || state === 'ok' : !!state;
   const tools = [];
   if (hasExp) tools.push({ key: 'exp', bulb: true, label: '解説・知識を見る', expanded: expShown, run: onToggleExp, cls: `text-amber-500 ${expShown ? 'bg-amber-100' : 'active:bg-amber-100'}`, icon: <Lightbulb className="h-4 w-4" /> });
   else for (const id of noteIds) tools.push({ key: id, bulb: true, label: `${notes[id].title}の知識シートを開く`, run: () => openNote(notes[id]), cls: 'text-amber-500 active:bg-amber-100', icon: <Lightbulb className="h-4 w-4" /> });
   if (mode === 'sheet' && showAnswer) tools.push({ key: 'pin', label: pinned ? '要復習を外す' : '要復習にピン留め', run: onPin, cls: pinned ? 'bg-amber-100 text-amber-600' : 'text-slate-400 active:bg-slate-100', icon: <Pin className="h-4 w-4" /> });
   const width = { minWidth: `min(${Math.max(3.2, String(b.answer ?? '').length + 1.4) + tools.length * 1.6}em, 100%)`, scrollMarginTop: 220 };
-  const showAnswer = mode === 'sheet' ? state === 'open' || state === 'ok' : !!state;
   // 形で種類を区別する（色は正解・不正解・要復習などの状態に使う）：語群から選ぶ空欄＝丸いカプセル／自分で答える空欄＝角ばった四角の枠（点線）
   let cls = free ? 'border-2 border-dashed border-indigo-300 bg-white text-indigo-600 active:bg-indigo-50' : 'border border-indigo-200 bg-indigo-50 text-indigo-600 active:bg-indigo-100';
   if (shaking) cls = 'animate-shake border border-rose-400 bg-rose-100 text-rose-700';

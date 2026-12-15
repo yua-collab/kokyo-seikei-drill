@@ -261,7 +261,7 @@ export function weakSummary(prog) {
     const prompt = set?.prompts[Number(i)];
     if (prompt) out.T.push({ key: k, set, idx: Number(i), prompt, pinned: prog.mark[k] === 'pin', wrong: !!prog.wrong[k] });
   }
-  // ⚡ 時事ケース：ox・data_choice は問題ID、sort は「問題ID#設問番号」が記録のキー
+  // 時事ケース：ox・data_choice は問題ID、sort は「問題ID#設問番号」が記録のキー
   for (const k of jijiKeys) {
     const [cid, i] = k.split('#');
     const caseItem = FORECAST_CASE_MAP.get(cid);
@@ -477,7 +477,7 @@ export function searchNotes(q, limit = 20) {
 
 // ---------------------------------------------------------------------------
 // 2027直前予想（scripts/build-data.mjs が data-src/forecast-2027.json から src/data/forecast-2027.json を出力）
-//   テーマごとの該当問題ID（items.A/B/C/T）と、⚡時事ケース（cases）を持つ。
+//   テーマごとの該当問題ID（items.A/B/C/T）と、時事ケース（cases）を持つ。
 //   時事ケースの記録キー：ox・data_choice＝c.id、sort＝`${c.id}#${設問番号}`（どれも "jiji:" で始まる）
 // ---------------------------------------------------------------------------
 export const FORECAST = forecastData;
@@ -491,9 +491,10 @@ export const FORECAST_CASE_MAP = new Map(FORECAST_CASES.map((c) => [c.id, c]));
 export const FORECAST_CORE_IDS = FORECAST_THEMES.filter((t) => t.group !== 'step3').map((t) => t.id);
 
 export const FORECAST_CASE_KIND = {
-  ox: { label: '即答', icon: '⭕', badge: '⭕❌ 即答ケース' },
-  data_choice: { label: '数値表4択', icon: '📊', badge: '📊 リアル数値表4択' },
-  sort: { label: '仕分け', icon: '⚖', badge: '⚖ 仕分けボード' },
+  // アイコンは表示側（Forecast.jsx の KindIcon）で lucide-react を使う。ここには絵文字を置かない
+  ox: { label: '即答', badge: '即答ケース' },
+  data_choice: { label: '数値表4択', badge: 'リアル数値表4択' },
+  sort: { label: '仕分け', badge: '仕分けボード' },
 };
 
 export const caseUnitKeys = (c) => (c.type === 'sort' ? c.prompts.map((_, i) => `${c.id}#${i}`) : [c.id]);

@@ -1,4 +1,4 @@
-import { Pin, PinOff, X } from 'lucide-react';
+import { Eraser, Pin, PinOff, X, Zap } from 'lucide-react';
 import { useProgress } from '../lib/store.jsx';
 import { useNav } from '../lib/nav.js';
 import { STAGES, STAGE_IDS, aLabel, bLabel, cLabel, chapterShort, weakSummary } from '../lib/data.js';
@@ -10,7 +10,8 @@ const labelOf = (stage, item) =>
   stage === 'A' ? `${aLabel(item)} ${item.answer ?? ''}` : stage === 'B' ? `${bLabel(item)} ${item.title ?? ''}` : `${cLabel(item)} ${item.source?.label ?? ''}`;
 const TONE = { A: 'bg-sky-500', B: 'bg-indigo-600', C: 'bg-rose-500', T: 'bg-indigo-600' };
 
-function Row({ badge, ch, title, pin, wrong, held, onOpen, onUnpin, onClearWrong }) {
+// compact … 時事ケース用：右の「まちがい消去」ボタンと✕が二重に見えないよう、行の中の印は「誤答」の文字にし、消去ボタンは離して消しゴムのアイコンにする（誤タップ防止）
+function Row({ badge, ch, title, pin, wrong, held, onOpen, onUnpin, onClearWrong, compact = false }) {
   return (
     <li className="flex items-stretch">
       <button type="button" onClick={onOpen} data-review-row className="flex min-h-12 min-w-0 flex-1 items-center gap-2 px-3 py-2 text-left active:bg-slate-50">
@@ -18,14 +19,14 @@ function Row({ badge, ch, title, pin, wrong, held, onOpen, onUnpin, onClearWrong
         <span className="min-w-0 flex-1 text-sm font-bold leading-snug text-slate-800">{title}</span>
         <span className="flex shrink-0 gap-1 text-[11px] font-bold">
           {pin > 0 && <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-amber-800">📌{pin > 1 ? pin : ''}</span>}
-          {wrong > 0 && <span className="rounded-full bg-rose-100 px-1.5 py-0.5 text-rose-700">✕{wrong > 1 ? wrong : ''}</span>}
+          {wrong > 0 && <span className="rounded-full bg-rose-100 px-1.5 py-0.5 text-rose-700">{compact ? '誤答' : '✕'}{wrong > 1 ? wrong : ''}</span>}
           {held && <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-slate-600">途中</span>}
         </span>
       </button>
       {/* 外すボタンは種類ごとに見た目を変える：📌ピン留め＝琥珀色の「ピン外し」／✕まちがい＝赤の「まちがい消去」 */}
-      <span className="flex shrink-0 items-center gap-1 pr-2">
+      <span className={`flex shrink-0 items-center pr-2 ${compact ? 'gap-2.5 border-l border-slate-100 pl-2.5' : 'gap-1'}`}>
         {onUnpin && <button type="button" onClick={onUnpin} data-unpin aria-label="ピン留めを外す" title="ピン留めを外す" className="grid h-9 w-9 place-items-center rounded-lg border border-amber-200 bg-amber-50 text-amber-700 active:bg-amber-100"><PinOff className="h-4 w-4" /></button>}
-        {onClearWrong && <button type="button" onClick={onClearWrong} data-clear-wrong aria-label="まちがいの記録を消す" title="まちがいの記録を消す" className="grid h-9 w-9 place-items-center rounded-lg border border-rose-200 bg-rose-50 text-rose-700 active:bg-rose-100"><X className="h-4 w-4" /></button>}
+        {onClearWrong && <button type="button" onClick={onClearWrong} data-clear-wrong aria-label="まちがいの記録を消す" title="まちがいの記録を消す" className="grid h-9 w-9 place-items-center rounded-lg border border-rose-200 bg-rose-50 text-rose-700 active:bg-rose-100">{compact ? <Eraser className="h-4 w-4" /> : <X className="h-4 w-4" />}</button>}
       </span>
     </li>
   );
@@ -68,9 +69,9 @@ export default function Review() {
       )}
       {w.J.length > 0 && (
         <section className="mb-5" data-review-stage="J">
-          <h3 className="mb-1.5 flex items-center gap-2 text-sm font-extrabold"><span className="rounded-md bg-orange-500 px-2 py-0.5 text-xs text-white">⚡ 時事</span>時事ケース<span className="text-xs font-bold text-slate-400">{w.J.length}件</span></h3>
+          <h3 className="mb-1.5 flex items-center gap-2 text-sm font-extrabold"><span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-2 py-0.5 text-xs text-amber-900 ring-1 ring-amber-200"><Zap className="h-3 w-3" aria-hidden />時事</span>時事ケース<span className="text-xs font-bold text-slate-400">{w.J.length}件</span></h3>
           <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
-            {w.J.map((e) => <Row key={e.key} ch={`⚡${circ(e.theme?.no ?? 0)}`} title={`${e.caseItem.title}${e.idx !== undefined ? `：Q${e.idx + 1}` : ''}`} pin={e.pinned ? 1 : 0} wrong={e.wrong ? 1 : 0} onOpen={() => openForecastCase(e.caseItem.id)} onUnpin={e.pinned ? () => prog.pin(e.key, false) : null} onClearWrong={e.wrong ? () => prog.setWrong(e.key, false) : null} />)}
+            {w.J.map((e) => <Row key={e.key} compact ch={<span className="inline-flex items-center gap-0.5"><Zap className="h-3 w-3" aria-hidden />{circ(e.theme?.no ?? 0)}</span>} title={`${e.caseItem.title}${e.idx !== undefined ? `：Q${e.idx + 1}` : ''}`} pin={e.pinned ? 1 : 0} wrong={e.wrong ? 1 : 0} onOpen={() => openForecastCase(e.caseItem.id)} onUnpin={e.pinned ? () => prog.pin(e.key, false) : null} onClearWrong={e.wrong ? () => prog.setWrong(e.key, false) : null} />)}
           </ul>
         </section>
       )}

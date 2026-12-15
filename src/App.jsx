@@ -3,12 +3,13 @@ import { ProgressProvider, useProgress } from './lib/store.jsx';
 import { NavCtx } from './lib/nav.js';
 import {
   FILTERS, FORECAST_CASES, FORECAST_CASE_MAP, FORECAST_MAP, FORECAST_THEMES, INDEX, STAGE_IDS, UNIT_NAME, buildLists, chapterName, chapters, entries,
-  forecastIds, forecastTally, isCaseMastered, isMastered, resolveList, tally, traps, trapTally, trapViews, weakCount,
+  caseTally, forecastIds, forecastTally, isCaseMastered, isMastered, resolveList, tally, traps, trapTally, trapViews, weakCount,
 } from './lib/data.js';
 import { loadPosition, savePosition } from './lib/position.js';
 import { circ, shuffled } from './lib/util.js';
 import Header from './components/Header.jsx';
-import { ForecastCase, ForecastList, ForecastTheme, caseUnitsTally } from './components/Forecast.jsx';
+import { Zap } from 'lucide-react';
+import { ForecastCase, ForecastList, ForecastTheme, resetCaseState } from './components/Forecast.jsx';
 import Home, { TagPage } from './components/Home.jsx';
 import Review from './components/Review.jsx';
 import Sheet from './components/Sheet.jsx';
@@ -31,7 +32,7 @@ function Main() {
   const prog = useProgress();
   const initial = useMemo(() => loadPosition((id, s) => { const r = INDEX.get(id); return !!r && (!s || r.stage === s); }), []);
   // view: 'home'（最初に開いたときはここ）| 'work'（STAGE A/B/C）| 'tag' | 'trap' | 'review'
-  //       | 'forecast'（2027直前予想の一覧）| 'forecast-theme'（テーマ詳細）| 'forecast-case'（⚡時事ケース演習）
+  //       | 'forecast'（2027直前予想の一覧）| 'forecast-theme'（テーマ詳細）| 'forecast-case'（時事ケース演習）
   const [view, setView] = useState('home');
   const [homeFilter, setHomeFilter] = useState('all'); // ホームの絞り込み（戻っても保つ）
   const [openSubject, setOpenSubject] = useState(null); // ホームで開いている分野（ホームを出入りしても保つ）
@@ -172,6 +173,7 @@ function Main() {
     // 要復習の一覧から：その時事ケースがあるテーマの範囲で開く
     openForecastCase: (id) => {
       const c = FORECAST_CASE_MAP.get(id);
+      resetCaseState(id); // 前回の誤答表示を捨てて、すぐ解き直せる状態で開く
       if (c) nav.openForecastCases({ themeIds: [c.themeId], themeId: c.themeId, startId: id });
     },
     // 時事ケースの解説から、既存ワークへ橋渡し（work はそのテーマの範囲のまま、戻りは「時事ケースに戻る」）
@@ -296,11 +298,16 @@ function Main() {
   } else if (view === 'forecast-theme') {
     const th = FORECAST_MAP.get(forecastThemeId);
     headTitle = th ? `直前予想・${circ(th.no)} ${th.title}` : '2027直前予想';
-    const t = forecastTally([forecastThemeId], prog).all;
-    progress = { prefix: '直前予想', unit: '問', ok: t.ok, total: t.total };
+    // 時事ケースの件数（一覧・バナーと同じ「問」の数え方）。時事ケースのないテーマは基礎ワーク（A・B・C・対比の合計）
+    const ft = forecastTally([forecastThemeId], prog);
+    progress = ft.cases.total > 0
+      ? { prefix: '時事ケース', unit: '問', ok: ft.cases.ok, total: ft.cases.total }
+      : { prefix: '基礎ワーク', unit: '問', ok: ft.base.ok, total: ft.base.total };
   } else if (view === 'forecast-case') {
-    headTitle = `⚡ 時事ケース・${caseScope?.label ?? ''}`;
-    progress = { prefix: '時事ケース', unit: UNIT_NAME.J, ...caseUnitsTally(caseScope?.ids ?? [], prog) };
+    headTitle = <span className="inline-flex items-center gap-1"><Zap className="h-3 w-3 shrink-0 text-amber-600" aria-hidden />時事ケース・{caseScope?.label ?? ''}</span>;
+    // 件数は、開いた範囲（テーマ／全テーマ）の全ケースで数える。「未習得だけ」で開いても分母・分子の基準は変えない（一覧と同じ「問」）
+    const ct = caseTally(FORECAST_CASES.filter((c) => !caseScope?.themeId || c.themeId === caseScope.themeId), prog);
+    progress = { prefix: '時事ケース', unit: '問', ok: ct.ok, total: ct.total };
   } else if (view === 'review') {
     headTitle = '要復習の一覧';
   } else {
