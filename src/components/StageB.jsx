@@ -135,7 +135,7 @@ function SelfJudge({ k, q, ex, sub, onJudged }) {
       <p className="mb-3 text-base font-bold leading-relaxed text-slate-800"><Prose text={q.prompt} /></p>
       <UnderlineQuotes text={q.prompt} className="-mt-1 mb-3" />
       {!show ? (
-        <button type="button" onClick={() => setShow(true)} className="min-h-12 w-full rounded-xl bg-slate-100 py-3 text-sm font-bold text-slate-600 transition-colors active:bg-slate-200">頭の中でイメージしたらタップして確認</button>
+        <button type="button" onClick={() => setShow(true)} aria-label="答えを確認" className="min-h-12 w-full rounded-xl bg-slate-100 py-3 text-sm font-bold text-slate-600 transition-colors active:bg-slate-200">{'\u00a0'}</button>
       ) : (
         <div className="animate-fade-in space-y-3">
           <div className="rounded-xl border border-indigo-100 bg-indigo-50/70 p-3 text-[15px] leading-loose text-slate-800">
@@ -172,7 +172,7 @@ function AnswerJudge({ k, q, ex, onJudged, sheet = false }) {
       <UnderlineQuotes text={q.prompt} className="-mt-1 mb-3" />
       <button type="button" onClick={() => setOpen((v) => !v)} aria-label={open ? '答えを隠す' : '答えを見る'}
         className={`mb-2 min-h-12 w-full rounded-xl px-3 py-3 text-center text-lg font-bold transition-all ${open ? 'bg-indigo-50 text-indigo-800' : 'bg-rose-500/90 text-white/90'}`}>
-        {open ? (q.answer ?? '（解答なし・紙面で確認）') : 'タップして答えを見る'}
+        {open ? (q.answer ?? '（解答なし・紙面で確認）') : '\u00a0'}
       </button>
       {/* 答えを開くまで、自己判定のボタンは出さない（演習・さらうとも） */}
       {open && <div className="grid grid-cols-2 gap-2">

@@ -445,7 +445,7 @@ function UnsupportedC({ p, ch, onNext, last, onRetry, endLabel }) {
         <p className="mt-2 leading-relaxed"><Prose text={p.description} /></p>
       </div>
       {!show ? (
-        <button type="button" onClick={() => { setShow(true); setCAns(p.id, { show: true }); }} className="mt-3 min-h-12 w-full rounded-xl border-2 border-dashed border-slate-300 text-slate-500">紙で解いたら、タップで正解番号を表示</button>
+        <button type="button" onClick={() => { setShow(true); setCAns(p.id, { show: true }); }} aria-label="正解番号を表示" className="mt-3 min-h-12 w-full rounded-xl border-2 border-dashed border-slate-300 text-slate-500">{'\u00a0'}</button>
       ) : (
         <>
           <p className="mt-3 rounded-xl bg-indigo-50 p-3 text-center text-lg font-bold text-indigo-900">正解：{p.correctChoice ?? '（解答なし）'}</p>
