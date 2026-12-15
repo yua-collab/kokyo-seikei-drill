@@ -69,13 +69,12 @@ export const FILTERS = [
 
 // scope: { chapterIds?, filter?, tag?, onlyId? } に合う問題を [{ item, ch }] で返す
 export function entries(stage, scope = {}, prog) {
-  const { chapterIds, filter = 'all', tag, onlyId, onlyIds } = scope;
+  const { chapterIds, filter = 'all', tag, onlyId } = scope;
   const out = [];
   for (const ch of chapters) {
     if (chapterIds && !chapterIds.includes(ch.chapterId)) continue;
     for (const item of ch[STAGES[stage].key]) {
       if (onlyId && item.id !== onlyId) continue;
-      if (onlyIds && !onlyIds.includes(item.id)) continue;
       if (tag && !(item.tags ?? []).includes(tag)) continue;
       let ok = true;
       if (filter === 'weak') ok = unitsOf(stage, item).some((k) => isWeakKey(prog, k)) || (!!prog.keep?.[item.id] && !isMastered(stage, item, prog));

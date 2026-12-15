@@ -16,7 +16,6 @@ import StageB, { resetSavedB } from './components/StageB.jsx';
 import { clearCAns } from './lib/cstore.js';
 import StageC from './components/StageC.jsx';
 import Trap from './components/Trap.jsx';
-import Forecast from './components/Forecast.jsx';
 
 const toTop = () => window.scrollTo?.({ top: 0, behavior: 'auto' });
 const isWeakItem = (stage, item, prog) => {
@@ -115,7 +114,6 @@ function Main() {
     openNote: (n) => setNote(n),
     openTag: (t) => { setTag(t); setView('tag'); },
     openReview: () => { setNote(null); setView('review'); toTop(); },
-    openForecast: () => { setNote(null); setView('forecast'); toTop(); },
     openTrap: (id, opts) => {
       const origin = opts?.note ? { kind: 'note', note: opts.note, view, stage, label: `「${opts.note.title}」の知識シートに戻る` }
         : view === 'work' ? { kind: 'work', stage, label: `STAGE ${stage} の問題に戻る` }
@@ -205,7 +203,6 @@ function Main() {
   // ---- ヘッダー：範囲の名前・タグ・進捗 ----
   const filterName = FILTERS.find((f) => f.id === scope.filter && f.id !== 'all')?.label;
   const rangeName = (() => {
-    if (scope.forecast) return `直前予想：${scope.forecast}`;
     if (scope.tag) return filterName ?? '';
     const parts = [];
     const cid = stage === 'A' && aChap !== 'all' ? [aChap] : scope.chapterIds;
@@ -229,8 +226,6 @@ function Main() {
     headTitle = `ひっかけ対比・${tf.subject === '全部' ? 'すべての章' : tf.subject}${tf.chapter !== 'all' ? `・${chapterName(chapters.find((c) => c.chapterId === tf.chapter))}` : ''}`;
   } else if (view === 'review') {
     headTitle = '要復習の一覧';
-  } else if (view === 'forecast') {
-    headTitle = '直前予想（2027年入試）';
   } else {
     progress = { prefix: `STAGE ${stage}`, unit: UNIT_NAME[stage], ...rangeTally(rangeEntries, stage, prog) };
   }
@@ -269,11 +264,10 @@ function Main() {
           stage={view === 'work' ? stage : null} showTabs={view === 'work'}
           onStage={(s) => { setStage(s); setView('work'); setBatchDone(false); toTop(); }}
           onWeak={() => nav.openReview()} weakActive={view === 'review'} weak={weakN}
-          progress={view === 'review' || view === 'forecast' ? null : progress} onHome={() => setView('home')} />
+          progress={view === 'review' ? null : progress} onHome={() => setView('home')} />
         <main className="mx-auto max-w-lg px-4 pb-24 pt-4">
           {view === 'trap' && <Trap local={tf.subject !== '全部'} setId={trapId} onPick={setTrapId} tf={tf} setTf={setTf} origin={trapOrigin} onBack={backFromTrap} />}
           {view === 'review' && <Review />}
-          {view === 'forecast' && <Forecast />}
           {view === 'work' && stage === 'A' && <StageA {...common} chap={aChap} setChap={setAChap} focus={focus} consumeFocus={() => setFocus(null)} />}
           {view === 'work' && stage === 'B' && <StageB {...common} />}
           {view === 'work' && stage === 'C' && <StageC {...common} />}

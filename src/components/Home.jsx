@@ -154,7 +154,7 @@ function SubjectBody({ sub, filter, prog }) {
 
 export default function Home({ open, setOpen, filter, setFilter }) {
   const prog = useProgress();
-  const { go, openTrap, openReview, openForecast, resume, last, jump, openNote } = useNav();
+  const { go, openTrap, openReview, resume, last, jump, openNote } = useNav();
   const [q, setQ] = useState('');
   const [confirmReset, setConfirmReset] = useState(false);
   const [randomAll, setRandomAll] = useState(false);
@@ -207,9 +207,6 @@ export default function Home({ open, setOpen, filter, setFilter }) {
           <span className="flex items-center gap-1.5"><Dices className="h-4 w-4" />全部（ランダム）</span><span>›</span>
         </button>
       </div>
-      <button type="button" onClick={openForecast} data-open-forecast className="mt-2 flex min-h-11 w-full items-center justify-between rounded-2xl border border-rose-200 bg-rose-50 px-3 text-sm font-bold text-rose-800 active:bg-rose-100">
-        <span>直前予想（2027年入試・22テーマ）</span><span>›</span>
-      </button>
       {randomAll && <RandomAll filter={filter} prog={prog} go={go} onClose={() => setRandomAll(false)} />}
 
       <div ref={filterRow} className="no-scrollbar relative -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1" role="radiogroup" aria-label="絞り込み">
