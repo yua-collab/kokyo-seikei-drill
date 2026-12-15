@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Scale } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Scale, Search } from 'lucide-react';
 import { useProgress } from '../lib/store.jsx';
 import { useNav } from '../lib/nav.js';
-import { INDEX, chapters, chapterName, chapterShort, cLabel, refTitle, subjectOf, trapViews } from '../lib/data.js';
+import { INDEX, normKana, chapters, chapterName, chapterShort, cLabel, refTitle, subjectOf, trapViews } from '../lib/data.js';
 import { Pills, PinBtn, Prose } from './ui.jsx';
 
 // ひっかけ対比：2〜4つの用語・考え方を並べ、設問ごとに「どちらの話か」をタップで確かめる
@@ -44,7 +44,12 @@ function Prompt({ t, p, i, tone, onSolved, solved }) {
           );
         })}
       </div>
-      {tries > 0 && !solved && <p className="mt-2 text-sm font-bold text-rose-600">❌ 違います。もう一度選べます</p>}
+      {tries > 0 && !solved && (
+        <div className="animate-fade-in mt-2 space-y-2">
+          <p className="text-sm font-bold text-rose-600">❌ 違います。もう一度選べます</p>
+          {p.why && <div className="rounded-xl border border-rose-200/80 bg-rose-50 p-3 text-sm leading-relaxed text-rose-900" data-trap-why-wrong><span className="mr-1 font-bold">対比の要点：</span><Prose text={p.why} /></div>}
+        </div>
+      )}
       {solved && (
         <div className="animate-fade-in mt-3 space-y-2">
           <p className="text-sm font-bold text-emerald-700">⭕ 正解：{p.answer}</p>
@@ -83,13 +88,18 @@ export default function Trap({ setId, onPick, tf, setTf, origin, onBack, local =
   const outOfFilter = !target && !!trapViews({ merge: false }).find((v) => v.id === setId);
   useEffect(() => { if (outOfFilter) setTf({ subject: '全部', chapter: 'all' }); }, [outOfFilter]);
   const t = target ?? views[0];
+  const [search, setSearch] = useState(''); // セット選択の検索（用語・設問の文）
   const [solvedMap, setSolvedMap] = useState({}); // 解いた設問は、セットを切り替えても残す（この画面を開いている間）
   if (!t) return <p className="py-16 text-center text-slate-500">ひっかけ対比のデータがありません。</p>;
   const solved = (p) => !!solvedMap[p.key];
   const mark = (p) => setSolvedMap((m) => ({ ...m, [p.key]: true }));
   const idx = views.indexOf(t);
 
-  const pills = views.map((x) => ({
+  const sk = normKana(search);
+  const hit = (x) => !sk || x.items.some((it) => normKana(it).includes(sk)) || x.prompts.some((p) => normKana(p.q).includes(sk) || normKana(p.answer).includes(sk));
+  const shownViews = views.filter((x) => x.id === t.id || hit(x)); // 選んでいるセットは、検索に合わなくても残す
+  const hitN = views.filter(hit).length;
+  const pills = shownViews.map((x) => ({
     id: x.id, label: x.items.slice(0, 2).join('／'), sub: x.chs.map((c) => chapterShort(c, local)).join('・'),
     done: x.prompts.every((p) => solvedMap[p.key]),
   }));
@@ -128,6 +138,11 @@ export default function Trap({ setId, onPick, tf, setTf, origin, onBack, local =
           {chapterList.map((c) => <React.Fragment key={c.chapterId}>{chip(tf.chapter === c.chapterId, () => pickChapter(c.chapterId), chapterShort(c, local), (c.trapSets ?? []).length, 'radio')}</React.Fragment>)}
         </div>
       )}
+      <label className="mb-2 flex h-11 items-center gap-2 rounded-xl bg-white px-3 ring-1 ring-slate-200">
+        <Search size={16} className="text-slate-400" />
+        <input value={search} onChange={(e) => setSearch(e.target.value)} data-trap-search placeholder="セットを検索（例：ロック、ろーれんつ、抵抗権）" className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none" />
+        {search && <span className="shrink-0 text-xs font-bold text-slate-400">{hitN}件</span>}
+      </label>
       <Pills items={pills} activeId={t.id} onPick={onPick} />
       <h2 className="mb-1 flex items-center gap-1.5 text-lg font-extrabold text-slate-900"><Scale className="h-5 w-5 text-indigo-600" />ひっかけ対比
         <span className="ml-auto text-xs font-bold text-slate-400" data-trap-position>セット {idx + 1}／{views.length}</span></h2>

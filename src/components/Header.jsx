@@ -16,7 +16,7 @@ export default function Header({ title, tag, onClearTag, stage, onStage, onWeak,
           <div className="flex min-w-0 items-start gap-2">
             <button type="button" onClick={onHome} aria-label="ホーム" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-indigo-50 text-indigo-600 active:bg-indigo-100"><HomeIcon className="h-5 w-5" /></button>
             <div className="min-w-0">
-              <h1 className="text-[15px] font-extrabold leading-tight text-slate-900">共通テスト 公共･政経ドリル</h1>
+              <h1 className="truncate whitespace-nowrap text-[clamp(12px,3.4vw,15px)] font-extrabold leading-tight tracking-tight text-slate-900">共通テスト 公共･政経ドリル</h1>
               <p data-header-scope className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] leading-snug text-slate-500">
                 {tag && (
                   <button type="button" onClick={onClearTag} aria-label={`タグ「${tag}」の絞り込みを解除`}
@@ -29,7 +29,7 @@ export default function Header({ title, tag, onClearTag, stage, onStage, onWeak,
             </div>
           </div>
           <button type="button" onClick={onWeak} aria-pressed={weakActive}
-            className={`flex min-h-10 shrink-0 items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors ${weakActive ? 'border-amber-400 bg-amber-100 text-amber-800' : 'border-slate-200 bg-white text-slate-600'}`}>
+            className={`flex min-h-10 shrink-0 items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-bold whitespace-nowrap transition-colors ${weakActive ? 'border-amber-400 bg-amber-100 text-amber-800' : 'border-slate-200 bg-white text-slate-600'}`}>
             <Pin className="h-3.5 w-3.5" />要復習（{weak}件）
           </button>
         </div>

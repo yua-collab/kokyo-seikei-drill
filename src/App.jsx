@@ -136,9 +136,10 @@ function Main() {
       const r = INDEX.get(id);
       if (!r) return;
       setNote(null); setBatchDone(false);
-      rebuild({});
+      // いまの範囲（章の絞り込みなど）に飛び先が入っているなら、範囲は変えない。入っていないときだけ全体に広げる
+      if (!ids[r.stage].includes(id)) rebuild({});
       setStage(r.stage); setAct((a) => ({ ...a, [r.stage]: id }));
-      if (r.stage === 'A') setFocus({ id, n: Date.now() });
+      if (r.stage === 'A') setFocus({ id, n: Date.now(), ch: r.ch.chapterId });
       setView('work');
       toTop();
     },
@@ -148,7 +149,7 @@ function Main() {
       else { rebuild({ chapterIds }); setStage('B'); setView('work'); toTop(); }
     },
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [prog.reset, view, stage, last]);
+  }), [prog.reset, view, stage, last, ids]);
 
   // 分野を選んで入ったときは、章番号を分野の中で 1 から振り直して表示する（全部のときは通し番号）
   const local = ['政治', '経済', '公共'].includes(scope.subject);
@@ -241,7 +242,7 @@ function Main() {
     <NavCtx.Provider value={nav}>
       <div className="min-h-dvh">
         <Header title={headTitle} tag={view === 'work' ? scope.tag : null} onClearTag={clearTag}
-          stage={view === 'work' ? stage : null} showTabs
+          stage={view === 'work' ? stage : null} showTabs={view === 'work'}
           onStage={(s) => { setStage(s); setView('work'); setBatchDone(false); toTop(); }}
           onWeak={() => nav.openReview()} weakActive={view === 'review'} weak={weakN}
           progress={view === 'review' ? null : progress} onHome={() => setView('home')} />

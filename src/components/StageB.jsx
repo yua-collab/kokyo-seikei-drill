@@ -62,7 +62,7 @@ function Cap({ b, text, mode, state, active, shaking, pinned, free, hasExp, expS
   const rating = state === 'ng' ? 'ng' : null;
   return (
     <>
-      <span className="mx-0.5 my-0.5 inline-flex max-w-full flex-col items-start align-baseline">
+      <span className="ml-0.5 mr-1.5 my-0.5 inline-flex max-w-full flex-col items-start align-baseline">
         <span className="inline-flex max-w-full items-center">
           <button id={capId} type="button" onClick={onTap} style={width} aria-label={showAnswer ? `空欄${l}：${text}${inPlace ? '（タップでOK／取り消し）' : ''}` : `空欄${l}${inPlace ? '：タップで答えを表示' : '：タップして選ぶ'}`}
             data-blank-kind={free ? 'free' : 'choice'}
@@ -79,18 +79,18 @@ function Cap({ b, text, mode, state, active, shaking, pinned, free, hasExp, expS
           {/* 💡は1つだけ。解説があるときは、押すと解説の箱が開き、その中から知識シートも開ける。解説がなく知識シートだけのときは、押すとシートがすぐ開く */}
           {hasExp ? (
             <button type="button" aria-label="解説・知識を見る" data-bulb aria-expanded={expShown} onClick={onToggleExp}
-              className={`ml-0.5 grid h-8 w-8 place-items-center rounded-full text-amber-500 transition-colors active:bg-amber-100 ${expShown ? 'bg-amber-100' : ''}`}>
+              className={`ml-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full text-amber-500 transition-colors active:bg-amber-100 ${expShown ? 'bg-amber-100' : ''}`}>
               <Lightbulb className="h-4 w-4" />
             </button>
           ) : noteIds.map((id) => (
             <button key={id} type="button" aria-label={`${notes[id].title}の知識シートを開く`} data-bulb onClick={() => openNote(notes[id])}
-              className="ml-0.5 grid h-8 w-8 place-items-center rounded-full text-amber-500 transition-colors active:bg-amber-100">
+              className="ml-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full text-amber-500 transition-colors active:bg-amber-100">
               <Lightbulb className="h-4 w-4" />
             </button>
           ))}
           {mode === 'sheet' && showAnswer && (
             <button type="button" aria-pressed={pinned} aria-label={pinned ? '要復習を外す' : '要復習にピン留め'} onClick={onPin}
-              className={`grid h-8 w-8 place-items-center rounded-full transition-colors ${pinned ? 'bg-amber-100 text-amber-600' : 'text-slate-300 active:bg-slate-100'}`}>
+              className={`grid h-8 w-8 shrink-0 place-items-center rounded-full transition-colors ${pinned ? 'bg-amber-100 text-amber-600' : 'text-slate-300 active:bg-slate-100'}`}>
               <Pin className="h-4 w-4" />
             </button>
           )}
@@ -167,7 +167,7 @@ function SelfJudge({ k, q, ex, sub, onJudged }) {
 }
 
 // 語群のない語句：答えと「合っていた／違った」を同じ場所・同じ高さに出す（2段階にしない）
-function AnswerJudge({ k, q, ex, onJudged }) {
+function AnswerJudge({ k, q, ex, onJudged, sheet = false }) {
   const prog = useProgress();
   const [open, setOpen] = useState(false);
   const rating = prog.wrong[k] ? 'ng' : prog.mark[k] === 'ok' ? 'ok' : null;
@@ -180,12 +180,13 @@ function AnswerJudge({ k, q, ex, onJudged }) {
         className={`mb-2 min-h-12 w-full rounded-xl px-3 py-3 text-center text-lg font-bold transition-all ${open ? 'bg-indigo-50 text-indigo-800' : 'bg-rose-500/90 text-white/90'}`}>
         {open ? (q.answer ?? '（解答なし・紙面で確認）') : 'タップして答えを見る'}
       </button>
-      <div className="grid grid-cols-2 gap-2">
+      {/* さらう（赤シート）：答えを開くまで、自己判定のボタンは出さない */}
+      {(!sheet || open) && <div className="grid grid-cols-2 gap-2">
         <button type="button" aria-pressed={rating === 'ok'} onClick={() => { setOpen(true); prog.master(k, true); }}
           className={`min-h-12 rounded-xl text-sm font-bold transition-all active:scale-95 ${rating === 'ok' ? 'bg-emerald-600 text-white' : 'border border-emerald-300 bg-emerald-50 text-emerald-800'}`}>✓ 合っていた</button>
         <button type="button" aria-pressed={rating === 'ng'} onClick={() => { setOpen(true); prog.answer(k, false); }}
           className={`min-h-12 rounded-xl text-sm font-bold transition-all active:scale-95 ${rating === 'ng' ? 'bg-rose-600 text-white' : 'border border-rose-300 bg-rose-50 text-rose-800'}`}>✗ 違った</button>
-      </div>
+      </div>}
       {rating && <div className="mt-2"><ExplainBox items={ex} /></div>}
     </div>
   );
@@ -267,14 +268,14 @@ function ChoiceQ({ p, ch, q, k, ex, onJudged }) {
   );
 }
 
-function Question({ p, ch, q, ex, onJudged }) {
+function Question({ p, ch, q, ex, onJudged, mode }) {
   const k = `${p.id}#${q.id}`;
   if (q.type === 'choice' || q.type === 'multi_choice') return <ChoiceQ p={p} ch={ch} q={q} k={k} ex={ex} onJudged={onJudged} />;
   if (q.type === 'short_text') {
     const sub = q.answerCode ? <div className="mt-1 text-xs text-indigo-700">表の記号：{q.answerCode}</div> : null;
     return <SelfJudge k={k} q={q} ex={ex} sub={sub} onJudged={onJudged} />;
   }
-  return <AnswerJudge k={k} q={q} ex={ex} onJudged={onJudged} />;
+  return <AnswerJudge k={k} q={q} ex={ex} onJudged={onJudged} sheet={mode === 'sheet'} />;
 }
 
 // ---------------------------------------------------------------------------
@@ -488,7 +489,7 @@ function ProblemB({ p, ch, mode, saved, onSave, onPrev, onNext, onEnd, hasPrev, 
 
       {p.questions.length > 0 && (
         <div className="mt-4 space-y-3">
-          {p.questions.map((q) => <Question key={q.id} p={p} ch={ch} q={q} ex={expl.byQ[q.id]} onJudged={onJudged} />)}
+          {p.questions.map((q) => <Question key={q.id} p={p} ch={ch} q={q} ex={expl.byQ[q.id]} onJudged={onJudged} mode={mode} />)}
         </div>
       )}
       {expl.rest.length > 0 && allJudged && <div className="mt-4"><div className="mb-1 text-xs font-bold text-slate-500">この問題の解説</div><ExplainBox items={expl.rest} /></div>}

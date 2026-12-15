@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
-import { BookOpen, ChevronRight, Dices, Pin, Search } from 'lucide-react';
+import { BookOpen, ChevronDown, ChevronRight, Dices, Pin, Search } from 'lucide-react';
 import { useProgress } from '../lib/store.jsx';
 import { useNav } from '../lib/nav.js';
 import { ConfirmDialog } from './ui.jsx';
 import { clearAllCAns } from '../lib/cstore.js';
 import {
-  INDEX, SUBJECT_TOGGLES, refTitle, STAGES, STAGE_IDS, UNIT_NAME, FILTERS, chapterName, chapters, chaptersOfToggle, entries,
-  tagList, tally, trapCount, trapTally, trapViews, weakCount,
+  INDEX, SUBJECT_TOGGLES, refTitle, STAGES, STAGE_IDS, UNIT_NAME, FILTERS, chapterName, chapterShort, chapters, chaptersOfToggle, entries,
+  normKana, searchNotes, searchTerms, tagList, tally, trapCount, trapTally, trapViews, weakCount,
 } from '../lib/data.js';
 
 function Bar({ t }) {
@@ -151,13 +151,15 @@ function SubjectBody({ sub, filter, prog }) {
 
 export default function Home({ open, setOpen }) {
   const prog = useProgress();
-  const { go, openTrap, openReview, resume, last } = useNav();
+  const { go, openTrap, openReview, resume, last, jump, openNote } = useNav();
   const [filter, setFilter] = useState('all');
   const [q, setQ] = useState('');
   const [confirmReset, setConfirmReset] = useState(false);
   const [randomAll, setRandomAll] = useState(false);
   const tags = useMemo(tagList, []);
-  const shown = tags.filter((t) => t.tag.includes(q)).slice(0, q ? 60 : 30);
+  const shown = q ? tags.filter((t) => normKana(t.tag).includes(normKana(q))).slice(0, 60) : tags.slice(0, 30);
+  const found = useMemo(() => searchTerms(q), [q]);
+  const foundNotes = useMemo(() => searchNotes(q), [q]);
 
   const chs = open ? chaptersOfToggle(open) : chapters;
   const chapterIds = open ? chs.map((c) => c.chapterId) : undefined;
@@ -200,13 +202,13 @@ export default function Home({ open, setOpen }) {
       {views.length > 0 && (
         <button type="button" onClick={() => openTrap(null, { subject: open ?? '全部' })}
           className="mt-3 flex w-full items-center justify-between gap-3 rounded-2xl border-2 border-indigo-200 bg-white px-4 py-3 text-left active:bg-indigo-50">
-          <span className="min-w-0"><span className="block font-bold text-indigo-700">⚖ ひっかけ対比</span>
+          <span className="min-w-0"><span className="block font-bold text-indigo-700" data-trap-scope>⚖ {open ? `${open}のひっかけ対比` : 'ひっかけ対比（全分野）'}</span>
             <span className="text-xs text-slate-500">似た用語を並べて違いを確かめる（<span className="whitespace-nowrap">{views.length}セット</span>・<span className="whitespace-nowrap">設問{trapCount(views)}</span>・<span className="whitespace-nowrap">正解{tt.ok}</span>）</span></span>
           <span className="shrink-0 text-indigo-500">›</span>
         </button>
       )}
 
-      <div className="mt-4 divide-y divide-slate-200 border-y border-slate-200 bg-white" data-subject-accordion>
+      <div className="mt-4 divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm" data-subject-accordion>
         {SUBJECT_TOGGLES.filter((t) => t.subjects).map((t) => {
           const isOpen = open === t.id;
           const n = chaptersOfToggle(t.id).length;
@@ -215,7 +217,7 @@ export default function Home({ open, setOpen }) {
               <button type="button" aria-expanded={isOpen} data-subject={t.id} onClick={() => setOpen(isOpen ? null : t.id)}
                 className="flex min-h-14 w-full items-center justify-between gap-2 px-4 text-left">
                 <span className="text-lg font-extrabold text-slate-900">{t.label}<span className="ml-2 text-xs font-bold text-slate-400">{n}章</span></span>
-                <ChevronRight className={`h-5 w-5 text-emerald-500 transition-transform ${isOpen ? 'rotate-90' : ''}`} />
+                {isOpen ? <ChevronDown className="h-5 w-5 text-emerald-600" aria-hidden /> : <ChevronRight className="h-5 w-5 text-emerald-500" aria-hidden />}
               </button>
               {isOpen && <SubjectBody sub={t.id} filter={filter} prog={prog} />}
             </section>
@@ -229,13 +231,46 @@ export default function Home({ open, setOpen }) {
           <Search size={18} className="text-slate-400" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="人物・用語を検索（例：エリクソン）" className="h-full flex-1 bg-transparent text-sm outline-none" />
         </label>
+        {q && found.length > 0 && (
+          <div className="mt-2" data-search-terms>
+            <h3 className="mb-1 px-1 text-[11px] font-bold text-slate-400">用語・人物（STAGE A）{found.length}件</h3>
+            <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl bg-white ring-1 ring-slate-200">
+              {found.map((r) => (
+                <li key={r.id}>
+                  <button type="button" onClick={() => jump(r.id)} data-search-term className="flex min-h-12 w-full items-center gap-2 px-3 py-2 text-left active:bg-slate-50">
+                    <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-bold ${r.person ? 'bg-rose-100 text-rose-700' : 'bg-sky-100 text-sky-700'}`}>{r.person ? '人物' : '用語'}</span>
+                    <span className="min-w-0 flex-1 text-sm font-bold text-slate-800">{r.name}</span>
+                    <span className="shrink-0 text-[11px] font-bold text-emerald-700">{chapterShort(r.ch)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {q && foundNotes.length > 0 && (
+          <div className="mt-2" data-search-notes>
+            <h3 className="mb-1 px-1 text-[11px] font-bold text-slate-400">知識シート（💡）{foundNotes.length}件</h3>
+            <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl bg-white ring-1 ring-slate-200">
+              {foundNotes.map((r) => (
+                <li key={r.id}>
+                  <button type="button" onClick={() => openNote(r.note)} data-search-note className="flex min-h-12 w-full items-center gap-2 px-3 py-2 text-left active:bg-slate-50">
+                    <span className="shrink-0 rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">知識</span>
+                    <span className="min-w-0 flex-1 text-sm font-bold text-slate-800">{r.note.title}</span>
+                    <span className="shrink-0 text-[11px] font-bold text-emerald-700">{chapterShort(r.ch)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {(shown.length > 0 || !q) && q && <h3 className="mb-1 mt-3 px-1 text-[11px] font-bold text-slate-400">タグ {shown.length}件</h3>}
         <div className="mt-2 flex flex-wrap gap-1.5">
           {shown.map((t) => (
             <button key={t.tag} type="button" onClick={() => go({ name: 'tag', tag: t.tag })} className="h-10 rounded-full bg-white px-3 text-sm ring-1 ring-slate-200 active:bg-slate-50">
-              #{t.tag}<span className="ml-1 text-xs text-slate-400">{t.n}</span>
+              <span className="mr-1 text-[10px] font-bold text-indigo-400">タグ</span>#{t.tag}<span className="ml-1 text-xs text-slate-400">{t.n}</span>
             </button>
           ))}
-          {shown.length === 0 && <p className="text-sm text-slate-500">一致するタグがありません。</p>}
+          {shown.length === 0 && found.length === 0 && foundNotes.length === 0 && <p className="text-sm text-slate-500">一致するタグ・用語・人物がありません。</p>}
         </div>
       </section>
 

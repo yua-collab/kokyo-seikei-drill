@@ -343,15 +343,32 @@ export const chapterShort = (ch) => {
 
 // ---- ひっかけ対比（trapSets） ----
 export const traps = chapters.flatMap((ch) => (ch.trapSets ?? []).map((t) => ({ ...t, ch })));
+// 「対比で確かめる」に出すセット：関係の強いものだけ（最大3件）。
+//   ・用語がセットの項目とほぼ同じ（完全一致、または3文字以上で長さが近い包含）＝強い
+//   ・セットの設問が、この知識シートの関連問題を2つ以上共有している＝強い
+//   1文字だけの用語（「法」など）の部分一致は使わない
+const strongTerm = (x, it) => {
+  if (!x || !it) return 0;
+  if (x === it) return 3;
+  const [s, l] = x.length <= it.length ? [x, it] : [it, x];
+  return s.length >= 3 && l.includes(s) && s.length / l.length >= 0.6 ? 2 : 0;
+};
 export function trapsForNote(note) {
   const terms = (note.terms ?? []).map(norm);
   const rel = new Set(note.relatedIds ?? []);
-  return traps.filter((t) =>
-    t.items.some((it) => terms.some((x) => x && (x === norm(it) || x.includes(norm(it)) || norm(it).includes(x)))) ||
-    new Set(t.prompts.flatMap((q) => q.relatedIds ?? []).filter((id) => rel.has(id))).size >= 2);
+  return traps
+    .map((t) => {
+      const term = Math.max(0, ...t.items.flatMap((it) => terms.map((x) => strongTerm(x, norm(it)))));
+      const shared = new Set(t.prompts.flatMap((q) => q.relatedIds ?? []).filter((id) => rel.has(id))).size;
+      return { t, score: (term ? term + 1 : 0) + (shared >= 2 ? shared : 0) };
+    })
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 3)
+    .map((x) => x.t);
 }
 
-const trapPairKey = (t) => [...t.items].map(norm).sort().join('|');
+const trapPairKey = (t) => `${subjectOf(t.ch)}:${[...t.items].map(norm).sort().join('|')}`; // 分野ごとに1件にまとめる（全体の件数＝分野別の合計）
 const trapPrompts = (t) => t.prompts.map((p, idx) => ({ ...p, setId: t.id, idx, key: `trap:${t.id}#${idx}` }));
 
 // 画面に出す対比のセットを作る。
@@ -386,3 +403,46 @@ export const chapterName = (ch, local = false) => {
   const rest = String(ch.title ?? '').replace(/^\s*(第\s*[0-9０-９一二三四五六七八九十]+\s*章|[0-9０-９]+)\s*/, '').trim();
   return `${chapterShort(ch, local)} ${rest || ch.title}`;
 };
+
+// ---- 検索（タグ名・STAGE A の用語名／人物名）----
+// ひらがな／カタカナの違い・全角半角・大文字小文字・空白と中黒は吸収して比べる（「ろーれんつ」で「ローレンツ曲線」）
+export const normKana = (s) => String(s ?? '').normalize('NFKC').toLowerCase()
+  .replace(/[ぁ-ゖ]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0x60))
+  .replace(/[\s　・･]/g, '');
+let TERM_INDEX = null;
+export function searchTerms(q, limit = 40) {
+  const k = normKana(q);
+  if (!k) return [];
+  if (!TERM_INDEX) {
+    TERM_INDEX = [];
+    for (const ch of chapters) {
+      for (const item of ch.stageA) {
+        const names = [item.answer, ...(item.alt ?? [])].filter(Boolean);
+        if (names.length) TERM_INDEX.push({ item, ch, names, keys: names.map(normKana) });
+      }
+    }
+  }
+  const out = [];
+  for (const e of TERM_INDEX) {
+    let best = 9;
+    e.keys.forEach((x) => { if (x === k) best = Math.min(best, 0); else if (x.startsWith(k)) best = Math.min(best, 1); else if (x.includes(k)) best = Math.min(best, 2); });
+    if (best < 9) out.push({ id: e.item.id, item: e.item, ch: e.ch, name: e.item.answer ?? e.names[0], person: e.item.cat === 'person', rank: best });
+  }
+  return out.sort((a, b) => a.rank - b.rank).slice(0, limit);
+}
+
+// 知識シート（💡）の題名・用語でも引けるようにする（STAGE A にない語句用）
+export function searchNotes(q, limit = 20) {
+  const k = normKana(q);
+  if (!k) return [];
+  const out = [];
+  for (const ch of chapters) {
+    for (const note of Object.values(ch.notes ?? {})) {
+      const names = [note.title, ...(note.terms ?? [])].filter(Boolean);
+      let best = 9;
+      for (const n of names) { const x = normKana(n); if (x === k) best = Math.min(best, 0); else if (x.startsWith(k)) best = Math.min(best, 1); else if (x.includes(k)) best = Math.min(best, 2); }
+      if (best < 9) out.push({ id: note.id, note, ch, rank: best });
+    }
+  }
+  return out.sort((a, b) => a.rank - b.rank).slice(0, limit);
+}

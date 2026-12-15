@@ -22,6 +22,7 @@ export default function StageA({ list, activeId, setActiveId, shuffled, onShuffl
   const guard = useTapGuard();
   const [mode, setMode] = useState('list'); // 'list'（一覧）| 'card'（1問1答カード）
   const [revealed, setRevealed] = useState(() => new Set());
+  const [hlId, setHlId] = useState(null); // 関連リンクで飛んできたカードを強調する
   const [glowId, setGlowId] = useState(null); // 💡を光らせる用語（答えを見たとき）
   const [flipped, setFlipped] = useState(false);
   const [hideOk, setHideOk] = useState(false); // OKにした用語を表示から省く（記録は消さない）
@@ -46,14 +47,17 @@ export default function StageA({ list, activeId, setActiveId, shuffled, onShuffl
   // 関連チップなどで飛んできた用語：絞り込みを外して、その用語へ（一覧なら位置までスクロールして答えを開く）
   useEffect(() => {
     if (!focus) return undefined;
-    setChap('all'); setHideOk(false); setFinished(false);
+    // 章の絞り込みは保つ（飛び先がその章に入っていないときだけ、飛び先の章に切り替える。「全部」のままなら「全部」）
+    if (chap !== 'all' && focus.ch && chap !== focus.ch) setChap(focus.ch);
+    setHideOk(false); setFinished(false);
     setRevealed((s) => new Set(s).add(focus.id));
-    setGlowId(focus.id);
+    setGlowId(focus.id); setHlId(focus.id);
     const t = setTimeout(() => {
       document.getElementById(`a-row-${focus.id}`)?.scrollIntoView({ block: 'center', behavior: 'auto' });
       consumeFocus?.();
-    }, 60);
-    return () => clearTimeout(t);
+    }, 80);
+    const t2 = setTimeout(() => setHlId(null), 3000);
+    return () => { clearTimeout(t); clearTimeout(t2); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus?.n]);
 
@@ -67,7 +71,7 @@ export default function StageA({ list, activeId, setActiveId, shuffled, onShuffl
   };
 
   return (
-    <div className="pb-24">
+    <div className="pb-[calc(7rem+env(safe-area-inset-bottom))]">
       {chapterList.length > 1 && (
         <div className="no-scrollbar -mx-4 mb-3 flex gap-1.5 overflow-x-auto px-4 pb-1" role="radiogroup" aria-label="章で絞り込み">
           {[{ id: 'all', label: '全部', n: list.length }, ...chapterList.map((c) => ({ id: c.chapterId, label: chapterShort(c, local), n: list.filter((e) => e.ch.chapterId === c.chapterId).length }))].map((c) => (
@@ -112,7 +116,7 @@ export default function StageA({ list, activeId, setActiveId, shuffled, onShuffl
               <div key={item.id} id={`a-row-${item.id}`} data-term-row role="button" tabIndex={0} {...{ onPointerDown: guard.onPointerDown }}
                 onClick={(e) => { if (guard.ok(e)) tapRow(item.id); }}
                 onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); tapRow(item.id); } }}
-                className={`scroll-mt-40 cursor-pointer select-none rounded-2xl border p-4 transition-all ${ok ? 'border-emerald-200/70 bg-emerald-50/50 opacity-80' : pin ? 'border-amber-300 bg-amber-50/40 shadow-sm' : 'border-slate-200/80 bg-white shadow-sm'}`}>
+                className={`scroll-mt-40 cursor-pointer select-none rounded-2xl border p-4 transition-all ${hlId === item.id ? 'border-indigo-500 bg-indigo-50 ring-4 ring-indigo-300' : ok ? 'border-emerald-200/70 bg-emerald-50/50 opacity-80' : pin ? 'border-amber-300 bg-amber-50/40 shadow-sm' : 'border-slate-200/80 bg-white shadow-sm'}`}>
                 <div className="mb-2 flex items-start justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <Cat item={item} />
@@ -182,7 +186,7 @@ function Card({ view, idx, setActiveId, flipped, setFlipped, prog, mastered, gua
   const tapCard = () => { if (!flipped) setFlipped(true); else { prog.master(item.id, true); next(); } };
   const pin = prog.mark[item.id] === 'pin';
   return (
-    <div className="mt-2 space-y-4">
+    <div className="mt-2 space-y-4 pb-6">
       <div className="flex items-center justify-between px-1 text-xs font-bold text-slate-400">
         <span className="flex items-center gap-1.5"><Cat item={item} /></span>
         <span data-card-pos>{idx + 1} / {view.length}</span>
