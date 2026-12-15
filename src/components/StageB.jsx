@@ -250,7 +250,7 @@ function ChoiceQ({ p, ch, q, k, ex, onJudged }) {
       )}
       {multi && !done && tries > 0 && <p className="mt-2 text-center text-sm font-bold text-rose-600">❌ 組み合わせが違います。もう一度選び直せます</p>}
       {!done && (
-        <button type="button" onClick={peek} data-peek className="mt-3 min-h-12 w-full rounded-xl border border-slate-300 bg-slate-100 px-3 py-2 text-sm font-bold text-slate-700 active:bg-slate-200">わからないので答えを見る<span className="block text-[11px] font-medium text-slate-500">（誤答として記録します）</span></button>
+        <button type="button" onClick={peek} data-peek className="mt-3 min-h-12 w-full rounded-xl border border-slate-300 bg-slate-100 px-3 py-2 text-sm font-bold text-slate-700 active:bg-slate-200">わからないので答えを見る</button>
       )}
       {done && (
         <div className="animate-fade-in mt-2 space-y-1.5">
@@ -526,7 +526,7 @@ function ProblemB({ p, ch, mode, filter, saved, onSave, onPrev, onNext, onEnd, b
               : <button key={`${c}:${ci}`} type="button" onClick={() => choose(ab, c)} className="min-h-11 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2.5 text-sm font-bold text-indigo-900 transition-all active:scale-95 active:bg-indigo-100">{c}</button>
             ))}
           </div>
-          <button type="button" onClick={() => peek(ab)} data-peek className="mt-3 min-h-12 w-full rounded-xl border border-slate-300 bg-slate-100 px-3 py-2 text-sm font-bold text-slate-700 active:bg-slate-200">わからないので答えを見る<span className="block text-[11px] font-medium text-slate-500">（誤答として記録します）</span></button>
+          <button type="button" onClick={() => peek(ab)} data-peek className="mt-3 min-h-12 w-full rounded-xl border border-slate-300 bg-slate-100 px-3 py-2 text-sm font-bold text-slate-700 active:bg-slate-200">わからないので答えを見る</button>
         </BottomPanel>
       )}
     </RichCtx.Provider>
