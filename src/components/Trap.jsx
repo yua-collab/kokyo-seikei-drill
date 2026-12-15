@@ -91,10 +91,12 @@ export default function Trap({ setId, onPick, tf, setTf, origin, onBack, local =
     () => chapters.filter((c) => (c.trapSets ?? []).length && (tf.subject === '全部' || subjectOf(c) === tf.subject)).sort((a, b) => a.order - b.order),
     [tf.subject]);
   const chapterIds = tf.chapter !== 'all' ? [tf.chapter] : tf.subject === '全部' ? undefined : chapterList.map((c) => c.chapterId);
-  const views = useMemo(() => trapViews({ chapterIds, merge: tf.chapter === 'all' }), [tf.subject, tf.chapter]);
+  // 2027直前予想：tf.trapIds があるときは、そのテーマの対比セットだけを出す（null のときは従来どおり）
+  const themed = !!tf.trapIds;
+  const views = useMemo(() => (themed ? trapViews({ trapIds: tf.trapIds, merge: true }) : trapViews({ chapterIds, merge: tf.chapter === 'all' })), [tf.subject, tf.chapter, tf.trapIds]);
   const target = views.find((v) => v.origIds.includes(setId));
   // 知識シートなどから、いまの絞り込みに入っていないセットへ飛んできたら、絞り込みを「全部」に戻す
-  const outOfFilter = !target && !!trapViews({ merge: false }).find((v) => v.id === setId);
+  const outOfFilter = !themed && !target && !!trapViews({ merge: false }).find((v) => v.id === setId);
   useEffect(() => { if (outOfFilter) setTf({ subject: '全部', chapter: 'all' }); }, [outOfFilter]);
   const t = target ?? views[0];
   const [search, setSearch] = useState(''); // セット選択の検索（用語・設問の文）
@@ -138,11 +140,19 @@ export default function Trap({ setId, onPick, tf, setTf, origin, onBack, local =
           <ChevronLeft className="h-4 w-4" />{origin.label}
         </button>
       )}
+      {themed && (
+        <div className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-violet-200 bg-violet-50 px-3 py-2" data-trap-themed>
+          <span className="min-w-0 text-sm font-bold text-violet-900">{tf.label}のひっかけ対比（{views.length}セット）</span>
+          <button type="button" data-trap-all onClick={() => { setTf({ subject: '全部', chapter: 'all' }); const first = trapViews({ merge: true })[0]; if (first) onPick(first.id); }} className="min-h-9 shrink-0 rounded-lg bg-white px-3 text-xs font-bold text-violet-700 ring-1 ring-violet-200 active:bg-violet-100">全セットを見る</button>
+        </div>
+      )}
+      {!themed && (
       <div className="no-scrollbar -mx-4 mb-1.5 flex gap-1.5 overflow-x-auto px-4 pb-1" role="radiogroup" aria-label="分野で絞り込み">
         {chip(tf.subject === '全部', () => pickSubject('全部'), '全部', count('全部'), 'radio')}
         {subjects.map((x) => <React.Fragment key={x}>{chip(tf.subject === x, () => pickSubject(x), x, count(x), 'radio')}</React.Fragment>)}
       </div>
-      {chapterList.length > 1 && (
+      )}
+      {!themed && chapterList.length > 1 && (
         <div className="no-scrollbar -mx-4 mb-2 flex gap-1.5 overflow-x-auto px-4 pb-1" role="radiogroup" aria-label="章で絞り込み">
           {chip(tf.chapter === 'all', () => pickChapter('all'), tf.subject === '全部' ? '全章' : `${tf.subject}の全章`, trapViews({ chapterIds: chapterList.map((c) => c.chapterId), merge: true }).length, 'radio')}
           {chapterList.map((c) => <React.Fragment key={c.chapterId}>{chip(tf.chapter === c.chapterId, () => pickChapter(c.chapterId), chapterShort(c, local), (c.trapSets ?? []).length, 'radio')}</React.Fragment>)}

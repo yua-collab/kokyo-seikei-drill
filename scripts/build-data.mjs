@@ -260,6 +260,202 @@ function checkAll(chapters) {
   }
 }
 
+
+// ---------- 2027直前予想（data-src/forecast-2027.json → src/data/forecast-2027.json） ----------
+const FORECAST_SRC = 'data-src/forecast-2027.json';
+const FORECAST_OUT = 'src/data/forecast-2027.json';
+const FORECAST_MAX = 45; // 1テーマの A+B+C がこれを超えたら警告
+let pendingForecast = null;
+
+function buildForecast(chapters, checkOnly) {
+  if (!fs.existsSync(FORECAST_SRC)) { err(FORECAST_SRC, 'ファイルがありません'); return; }
+  let src;
+  try { src = JSON.parse(fs.readFileSync(FORECAST_SRC, 'utf8')); } catch (e) { err(FORECAST_SRC, `JSONを読めません（${e.message}）`); return; }
+  if (!Array.isArray(src.themes) || !Array.isArray(src.groups) || !isObj(src.videos)) { err(FORECAST_SRC, 'groups / themes / videos の形が不正です'); return; }
+
+  const STAGE_KEY = { A: 'stageA', B: 'stageB', C: 'stageC' };
+  const norm = (s) => String(s ?? '').replace(/[\s　]/g, '');
+  const chOrder = new Map(chapters.map((c, i) => [c.chapterId, i]));
+  const allIds = new Map(); // id → stage
+  const tagsIn = new Map(); // tag → Set(chapterId)
+  const trapIds = new Set();
+  const noteIds = new Set();
+  for (const ch of chapters) {
+    for (const s of Object.keys(STAGE_KEY)) for (const it of ch[STAGE_KEY[s]]) {
+      allIds.set(it.id, s);
+      for (const t of it.tags ?? []) { if (!tagsIn.has(t)) tagsIn.set(t, new Set()); tagsIn.get(t).add(ch.chapterId); }
+    }
+    for (const t of ch.trapSets ?? []) trapIds.add(t.id);
+    for (const k of Object.keys(ch.notes ?? {})) noteIds.add(k);
+  }
+  const idExists = (kind, id) => (kind === 'T' ? trapIds.has(id) : kind === 'notes' ? noteIds.has(id) : allIds.get(id) === kind);
+
+  const groupIds = new Set(src.groups.map((g) => g.id));
+  const caseIds = new Set();
+  const themeIds = new Set();
+  const nos = new Set();
+  const report = [];
+  const themes = [];
+
+  for (const th of src.themes) {
+    const at = `forecast:${th.id}`;
+    if (!th.id || themeIds.has(th.id)) err(at, 'テーマID が無い、または重複しています');
+    themeIds.add(th.id);
+    if (!Number.isInteger(th.no) || nos.has(th.no)) err(at, 'no が整数でない、または重複しています');
+    nos.add(th.no);
+    if (!groupIds.has(th.group)) err(at, `group "${th.group}" が groups にありません`);
+    for (const k of ['title', 'newsHook']) if (typeof th[k] !== 'string' || !th[k]) err(at, `${k} がありません`);
+    if (!Array.isArray(th.checkPoints) || th.checkPoints.length < 2 || th.checkPoints.length > 4) warn(at, 'checkPoints は2〜4項目にしてください');
+    for (const v of th.videos ?? []) {
+      if (!(v.ref in src.videos)) err(at, `videos.ref "${v.ref}" が動画マスターにありません`);
+      if (!Number.isFinite(v.startSec)) err(at, `videos "${v.ref}" の startSec が数値ではありません`);
+    }
+
+    const m = th.match ?? {};
+    const allowed = new Set(m.chapterIds ?? chapters.map((c) => c.chapterId));
+    for (const c of m.chapterIds ?? []) if (!chOrder.has(c)) err(at, `match.chapterIds "${c}" が実在しません`);
+    const tagSet = new Set(m.tags ?? []);
+    for (const t of tagSet) {
+      if (!tagsIn.has(t)) err(at, `match.tags "${t}" が全章のどのタグにも出てきません`);
+      else if (![...tagsIn.get(t)].some((c) => allowed.has(c))) warn(at, `match.tags "${t}" は対象章（chapterIds）には出てきません`);
+    }
+    const secMap = new Map(); // chapterId → Set(sectionTitle)
+    for (const sc of m.sections ?? []) {
+      if (!allowed.has(sc.chapterId)) err(at, `match.sections の章 "${sc.chapterId}" が chapterIds にありません`);
+      secMap.set(sc.chapterId, new Set(sc.sectionTitles ?? []));
+      const ch = chapters.find((c) => c.chapterId === sc.chapterId);
+      const have = new Set([...(ch?.stageA ?? []), ...(ch?.stageC ?? [])].map((x) => x.sectionTitle));
+      for (const t of sc.sectionTitles ?? []) if (!have.has(t)) err(at, `match.sections "${t}" が ${sc.chapterId} の節にありません`);
+    }
+    const kws = (m.keywords ?? []).map(norm).filter(Boolean);
+    const hasKw = (text) => kws.some((k) => norm(text).includes(k));
+
+    const picked = { A: [], B: [], C: [] };
+    for (const ch of chapters) {
+      if (!allowed.has(ch.chapterId)) continue;
+      for (const s of Object.keys(STAGE_KEY)) {
+        for (const it of ch[STAGE_KEY[s]]) {
+          const hit = (it.tags ?? []).some((t) => tagSet.has(t))
+            || (secMap.get(ch.chapterId)?.has(it.sectionTitle) ?? false)
+            || (s === 'A' && hasKw(it.answer))
+            || (s === 'B' && hasKw(it.title));
+          if (hit) picked[s].push(it.id);
+        }
+      }
+    }
+    const final = {};
+    for (const s of ['A', 'B', 'C', 'T', 'notes']) {
+      for (const [list, name] of [[th.includeIds?.[s], 'includeIds'], [th.excludeIds?.[s], 'excludeIds']]) {
+        for (const id of list ?? []) if (!idExists(s, id)) err(at, `${name}.${s} "${id}" が実在しません`);
+      }
+    }
+    const orderOf = (id) => { const r = lookup.get(id); return r ? chOrder.get(r.chapterId) * 1e6 + r.idx : 1e12; };
+    const lookup = new Map();
+    for (const ch of chapters) {
+      for (const s of Object.keys(STAGE_KEY)) ch[STAGE_KEY[s]].forEach((it, idx) => lookup.set(it.id, { chapterId: ch.chapterId, idx }));
+      (ch.trapSets ?? []).forEach((t, idx) => lookup.set(t.id, { chapterId: ch.chapterId, idx }));
+      Object.keys(ch.notes ?? {}).forEach((k, idx) => lookup.set(`note:${k}`, { chapterId: ch.chapterId, idx }));
+    }
+    for (const s of ['A', 'B', 'C']) {
+      const ex = new Set(th.excludeIds?.[s] ?? []);
+      final[s] = [...new Set([...picked[s], ...(th.includeIds?.[s] ?? [])])].filter((id) => !ex.has(id)).sort((a, b) => orderOf(a) - orderOf(b));
+    }
+    const idSet = new Set([...final.A, ...final.B, ...final.C]);
+    const trapList = [];
+    const noteList = [];
+    for (const ch of chapters) {
+      for (const t of ch.trapSets ?? []) {
+        const rel = (t.prompts ?? []).some((p) => (p.relatedIds ?? []).some((id) => idSet.has(id)));
+        const kw = allowed.has(ch.chapterId) && (t.items ?? []).some(hasKw);
+        if (rel || kw) trapList.push(t.id);
+      }
+      for (const n of Object.values(ch.notes ?? {})) {
+        const rel = (n.relatedIds ?? []).some((id) => idSet.has(id));
+        const kw = allowed.has(ch.chapterId) && hasKw(n.title);
+        if (rel || kw) noteList.push(n.id);
+      }
+    }
+    for (const [s, list] of [['T', trapList], ['notes', noteList]]) {
+      const ex = new Set(th.excludeIds?.[s] ?? []);
+      final[s] = [...new Set([...list, ...(th.includeIds?.[s] ?? [])])].filter((id) => !ex.has(id));
+    }
+    final.T.sort((a, b) => orderOf(a) - orderOf(b));
+    final.notes.sort((a, b) => orderOf(`note:${a}`) - orderOf(`note:${b}`));
+    const noteOwner = new Map();
+    for (const ch of chapters) for (const k of Object.keys(ch.notes ?? {})) noteOwner.set(k, ch.chapterId);
+    final.notes = final.notes.map((noteId) => ({ chapterId: noteOwner.get(noteId), noteId }));
+
+    // ---- 時事ケース ----
+    for (const c of th.cases ?? []) checkCase(c, th, at);
+
+    const abc = final.A.length + final.B.length + final.C.length;
+    if (abc === 0) warn(at, 'A+B+C が0件です（match を見直してください）');
+    else if (abc > FORECAST_MAX) warn(at, `A+B+C が${abc}件で${FORECAST_MAX}件を超えています。STAGE B：${final.B.map((id) => `${id}「${lookupTitle(id)}」`).join('、')}`);
+    const dupA = new Map();
+    for (const id of final.A) {
+      const a = chapters.flatMap((c) => c.stageA).find((x) => x.id === id);
+      const k = norm(a.answer);
+      dupA.set(k, [...(dupA.get(k) ?? []), id]);
+    }
+    for (const [k, ids] of dupA) if (ids.length > 1) warn(at, `STAGE A の answer「${k}」が複数章で重複しています（${ids.join('、')}）`);
+
+    const trapPrompts = final.T.reduce((n, id) => n + (chapters.flatMap((c) => c.trapSets ?? []).find((t) => t.id === id)?.prompts.length ?? 0), 0);
+    report.push(`${String(th.no).padStart(2, '0')} ${th.id.padEnd(18)} A:${String(final.A.length).padStart(2)} B:${String(final.B.length).padStart(2)} C:${String(final.C.length).padStart(2)} (計${String(abc).padStart(2)})  T:${final.T.length}セット/${trapPrompts}設問  notes:${final.notes.length}  時事:${(th.cases ?? []).length}`);
+
+    const { match, includeIds, excludeIds, ...rest } = th;
+    themes.push({ ...rest, items: final });
+  }
+
+  function lookupTitle(id) { for (const ch of chapters) { const p = ch.stageB.find((x) => x.id === id); if (p) return p.title; } return ''; }
+
+  function checkCase(c, th, at0) {
+    const at = `${at0}/${c?.id}`;
+    if (typeof c?.id !== 'string' || !c.id.startsWith('jiji:')) { err(at0, `case.id "${c?.id}" は "jiji:" で始めてください`); return; }
+    if (caseIds.has(c.id)) err(at, 'case.id が重複しています');
+    caseIds.add(c.id);
+    for (const k of ['tag', 'title']) if (typeof c[k] !== 'string' || !c[k]) err(at, `${k} がありません`);
+    if (c.type === 'ox') {
+      if (typeof c.q !== 'string') err(at, 'q がありません');
+      if (typeof c.answer !== 'boolean') err(at, 'answer は true / false にしてください');
+      if (typeof c.why !== 'string') err(at, 'why がありません');
+      if (c.errSpan !== undefined && !c.q?.includes(c.errSpan)) err(at, `errSpan "${c.errSpan}" が q にありません`);
+      if (c.errSpan !== undefined && !c.fixSpan) warn(at, 'errSpan があるのに fixSpan がありません');
+    } else if (c.type === 'data_choice') {
+      if (typeof c.prompt !== 'string') err(at, 'prompt がありません');
+      if (c.table) {
+        const w = c.table.headers?.length;
+        if (!w || !c.table.rows?.every((r) => Array.isArray(r) && r.length === w)) err(at, 'table の列数が揃っていません');
+      }
+      const ns = (c.choices ?? []).map((x) => x.n);
+      if (ns.length !== 4 || !ns.every((n, i) => n === i + 1)) err(at, 'choices は n=1〜4 の4択にしてください');
+      if (!ns.includes(c.correct)) err(at, `correct ${c.correct} が choices[].n にありません`);
+      for (const ch of c.choices ?? []) {
+        if (ch.errSpan !== undefined && !ch.text?.includes(ch.errSpan)) err(at, `選択肢${ch.n} の errSpan "${ch.errSpan}" が text にありません`);
+        // 正誤は correct（正解の選択肢番号）だけで決める。ok は任意の補助項目で、判定には使わない
+        if (typeof ch.note !== 'string') err(at, `選択肢${ch.n} に note が必要です`);
+        if (ch.ok !== undefined && ch.ok !== (ch.n === c.correct)) warn(at, `選択肢${ch.n} の ok が correct と食い違っています（判定は correct を使うので無視されます）`);
+      }
+    } else if (c.type === 'sort') {
+      if (!Array.isArray(c.cols) || c.cols.length < 2 || c.cols.length > 3) err(at, 'cols は2〜3列にしてください');
+      if (!Array.isArray(c.prompts) || !c.prompts.length) err(at, 'prompts がありません');
+      for (const [i, p] of (c.prompts ?? []).entries()) if (!c.cols?.includes(p.ans)) err(at, `prompts[${i}].ans "${p.ans}" が cols にありません`);
+    } else err(at, `type "${c.type}" は未対応です（ox / data_choice / sort）`);
+    if (c.bridge) {
+      for (const b of [].concat(c.bridge)) {
+        if (!['A', 'B', 'C', 'T'].includes(b.stage)) err(at, `bridge.stage "${b.stage}" が不正です`);
+        else if (b.id !== undefined && !idExists(b.stage, b.id)) err(at, `bridge.id "${b.id}" が実在しません（STAGE ${b.stage}）`);
+        if (!b.label) err(at, 'bridge.label がありません');
+      }
+    }
+  }
+
+  if (src.themes.length !== 17) warn(FORECAST_SRC, `テーマが${src.themes.length}件です（仕様は17テーマ）`);
+  console.log(`\n【2027直前予想 テーマ別件数】\n${report.join('\n')}`);
+  const nCases = src.themes.reduce((n, t) => n + (t.cases ?? []).length, 0);
+  console.log(`時事ケース合計 ${nCases} 問（動画マスター未確定（videoId=null）: ${Object.entries(src.videos).filter(([, v]) => !v.videoId).map(([k]) => k).join('、') || 'なし'}）`);
+  if (!checkOnly) pendingForecast = { version: src.version, updatedAt: src.updatedAt, videos: src.videos, groups: src.groups, themes };
+}
+
 // ---------- 実行 ----------
 const dirs = fs.existsSync(SRC)
   ? fs.readdirSync(SRC, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort()
@@ -282,6 +478,7 @@ for (const dir of dirs) {
   }
 }
 try { checkAll(chapters); } catch (e) { err('全章チェック', e.message); }
+try { buildForecast(chapters, CHECK_ONLY); } catch (e) { err('2027直前予想', e.message); }
 
 const print = (title, list) => { if (list.length) console.log(`\n【${title}】${list.length}件\n- ${list.join('\n- ')}`); };
 print('要確認リスト', reviewList);
@@ -294,5 +491,6 @@ if (!CHECK_ONLY) {
   fs.mkdirSync(OUT, { recursive: true });
   for (const ch of chapters) fs.writeFileSync(path.join(OUT, `${ch.chapterId}.json`), JSON.stringify(ch, null, 2));
   fs.writeFileSync(REPORT, JSON.stringify({ warnings, reviewList }, null, 2));
+  if (pendingForecast) fs.writeFileSync(FORECAST_OUT, JSON.stringify(pendingForecast, null, 2));
 }
 console.log(`\n検証OK: ${chapters.length}章${CHECK_ONLY ? '（検証のみ）' : ' を出力しました'}`);

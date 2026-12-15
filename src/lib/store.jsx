@@ -6,7 +6,7 @@ import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 const KEY = 'kokyo-progress-v1';
 const empty = { mark: {}, wrong: {}, keep: {} };
 // keep：いちど要復習（ピン・誤答）に入った問題ID。その問題の空欄・設問がすべて✓OKになるまで、要復習に残す（1つOKにしただけでは外れない）
-const idOf = (k) => (String(k).startsWith('trap:') ? null : String(k).split('#')[0]);
+const idOf = (k) => (String(k).startsWith('trap:') || String(k).startsWith('jiji:') ? null : String(k).split('#')[0]);
 
 const load = () => {
   try {

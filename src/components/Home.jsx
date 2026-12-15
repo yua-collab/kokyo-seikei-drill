@@ -5,11 +5,11 @@ import { useNav } from '../lib/nav.js';
 import { ConfirmDialog } from './ui.jsx';
 import { clearAllCAns } from '../lib/cstore.js';
 import {
-  INDEX, SUBJECT_TOGGLES, refTitle, STAGES, STAGE_IDS, UNIT_NAME, FILTERS, chapterName, chapterShort, chapters, chaptersOfToggle, entries,
+  FORECAST_CORE_IDS, FORECAST_THEMES, forecastTally, INDEX, SUBJECT_TOGGLES, refTitle, STAGES, STAGE_IDS, UNIT_NAME, FILTERS, chapterName, chapterShort, chapters, chaptersOfToggle, entries,
   normKana, searchNotes, searchTerms, tagList, tally, trapCount, trapTally, trapViews, weakCount,
 } from '../lib/data.js';
 
-function Bar({ t }) {
+export function Bar({ t }) {
   const w = (n) => `${t.total ? (n / t.total) * 100 : 0}%`;
   return (
     <div className="flex h-2 overflow-hidden rounded-full bg-slate-200" aria-hidden>
@@ -26,7 +26,7 @@ const STAGE_COLOR = { A: 'bg-sky-500', B: 'bg-indigo-600', C: 'bg-rose-500' };
 const STAGE_TEXT = { A: 'text-sky-600', B: 'text-indigo-600', C: 'text-rose-500' };
 
 // ステージ1行（分野まとめ・タグの画面）：詳しい進捗はここだけに出す
-function StageRow({ stage, list, prog, onStart, flat = false }) {
+export function StageRow({ stage, list, prog, onStart, flat = false }) {
   const t = tally(list, stage, prog);
   const disabled = list.length === 0;
   return (
@@ -68,8 +68,8 @@ function ChapterCard({ ch, local, scope, prog, go }) {
 }
 
 // 問題数を選んで、ランダムに出す。「全部」だけはランダムにせず、順番どおり
-function CountPicker({ stage, total, onPick, onCancel, filterLabel }) {
-  const opts = [10, 20, 30, 50].filter((n) => n < total);
+export function CountPicker({ stage, total, onPick, onCancel, filterLabel, counts = [10, 20, 30, 50] }) {
+  const opts = counts.filter((n) => n < total);
   return (
     <div className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-900/50" role="dialog" aria-modal="true" aria-label="問題数を選ぶ">
       <div aria-hidden className="absolute inset-0" onClick={onCancel} />
@@ -152,9 +152,28 @@ function SubjectBody({ sub, filter, prog }) {
   );
 }
 
+// 🔥 2027直前予想で総点検（ホームに置くのはこの1枚だけ）。習得率は STEP1＋STEP2 のテーマの合算（重複する問題は1回だけ数える）
+function ForecastBanner({ prog, onOpen }) {
+  const f = forecastTally(FORECAST_CORE_IDS, prog);
+  const pct = f.all.total ? Math.round((f.all.ok / f.all.total) * 100) : 0;
+  const nCore = FORECAST_CORE_IDS.length;
+  const nStep1 = FORECAST_THEMES.filter((t) => t.group === 'step1').length;
+  return (
+    <button type="button" onClick={onOpen} data-forecast-banner className="mt-3 block w-full rounded-2xl border-2 border-rose-200 bg-gradient-to-br from-rose-50 to-orange-50 p-3.5 text-left shadow-sm active:opacity-80">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-base font-extrabold text-rose-900">🔥 2027直前予想で総点検</span>
+        <span className="shrink-0 text-sm font-bold text-rose-700">習得済み {pct}％ ›</span>
+      </div>
+      <p className="mt-0.5 text-xs text-rose-800/80">鉄板{nStep1}＋穴埋め{nCore - nStep1}テーマ・時事ケース＆該当問題のみ</p>
+      <div className="mt-2"><Bar t={f.all} /></div>
+      <p className="mt-1 text-[11px] font-semibold text-slate-600">時事ケース {f.cases.ok}/{f.cases.total}・基礎ワーク {f.base.ok}/{f.base.total}</p>
+    </button>
+  );
+}
+
 export default function Home({ open, setOpen, filter, setFilter }) {
   const prog = useProgress();
-  const { go, openTrap, openReview, resume, last, jump, openNote } = useNav();
+  const { go, openTrap, openReview, resume, last, jump, openNote, openForecast } = useNav();
   const [q, setQ] = useState('');
   const [confirmReset, setConfirmReset] = useState(false);
   const [randomAll, setRandomAll] = useState(false);
@@ -208,6 +227,8 @@ export default function Home({ open, setOpen, filter, setFilter }) {
         </button>
       </div>
       {randomAll && <RandomAll filter={filter} prog={prog} go={go} onClose={() => setRandomAll(false)} />}
+
+      {FORECAST_THEMES.length > 0 && <ForecastBanner prog={prog} onOpen={openForecast} />}
 
       <div ref={filterRow} className="no-scrollbar relative -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1" role="radiogroup" aria-label="絞り込み">
         {FILTERS.map((f) => (

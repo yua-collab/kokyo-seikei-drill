@@ -2,12 +2,13 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ProgressProvider, useProgress } from './lib/store.jsx';
 import { NavCtx } from './lib/nav.js';
 import {
-  FILTERS, INDEX, STAGE_IDS, UNIT_NAME, buildLists, chapterName, chapters, entries, isMastered, resolveList, tally,
-  traps, trapTally, trapViews, weakCount,
+  FILTERS, FORECAST_CASES, FORECAST_CASE_MAP, FORECAST_MAP, FORECAST_THEMES, INDEX, STAGE_IDS, UNIT_NAME, buildLists, chapterName, chapters, entries,
+  forecastIds, forecastTally, isCaseMastered, isMastered, resolveList, tally, traps, trapTally, trapViews, weakCount,
 } from './lib/data.js';
 import { loadPosition, savePosition } from './lib/position.js';
-import { shuffled } from './lib/util.js';
+import { circ, shuffled } from './lib/util.js';
 import Header from './components/Header.jsx';
+import { ForecastCase, ForecastList, ForecastTheme, caseUnitsTally } from './components/Forecast.jsx';
 import Home, { TagPage } from './components/Home.jsx';
 import Review from './components/Review.jsx';
 import Sheet from './components/Sheet.jsx';
@@ -30,12 +31,19 @@ function Main() {
   const prog = useProgress();
   const initial = useMemo(() => loadPosition((id, s) => { const r = INDEX.get(id); return !!r && (!s || r.stage === s); }), []);
   // view: 'home'（最初に開いたときはここ）| 'work'（STAGE A/B/C）| 'tag' | 'trap' | 'review'
+  //       | 'forecast'（2027直前予想の一覧）| 'forecast-theme'（テーマ詳細）| 'forecast-case'（⚡時事ケース演習）
   const [view, setView] = useState('home');
   const [homeFilter, setHomeFilter] = useState('all'); // ホームの絞り込み（戻っても保つ）
   const [openSubject, setOpenSubject] = useState(null); // ホームで開いている分野（ホームを出入りしても保つ）
   const [tag, setTag] = useState(null);
   const [trapId, setTrapId] = useState(traps[0]?.id);
-  const [tf, setTf] = useState({ subject: '全部', chapter: 'all' });
+  // trapIds / label：2027直前予想から開いたとき、そのテーマの対比セットだけに絞る（null なら従来どおり）
+  const [tf, setTfRaw] = useState({ subject: '全部', chapter: 'all', trapIds: null, label: null });
+  const setTf = (v) => setTfRaw({ trapIds: null, label: null, ...v });
+  const [forecastThemeId, setForecastThemeId] = useState(null);
+  const [caseScope, setCaseScope] = useState(null); // { key, ids, label, themeId, cross }：開いた時点のIDで固定
+  const [caseActId, setCaseActId] = useState(null);
+  const caseScopes = useRef({}); // 履歴から戻ったとき用：key → caseScope
   const [trapOrigin, setTrapOrigin] = useState(null);
   const [stage, setStage] = useState(initial.stage);
   const [scope, setScope] = useState({});
@@ -77,7 +85,8 @@ function Main() {
 
   // ---- ブラウザの「戻る」：画面遷移（ホーム・STAGE A/B/C・タグ・ひっかけ・要復習）を履歴に積む。問題の切り替えは積まない ----
   const skipPush = useRef(false);
-  const histKey = view === 'work' ? `work:${stage}` : view;
+  const keyOf = (v, st, themeId, caseKey) => (v === 'work' ? `work:${st}` : v === 'forecast-theme' ? `forecast-theme:${themeId}` : v === 'forecast-case' ? `forecast-case:${caseKey}` : v);
+  const histKey = keyOf(view, stage, forecastThemeId, caseScope?.key);
   const stageRef = useRef(stage);
   stageRef.current = stage;
   const keyRef = useRef(histKey);
@@ -87,9 +96,15 @@ function Main() {
     window.history.replaceState({ view: 'home' }, '');
     const onPop = (e) => {
       const s = e.state;
-      const tv = s?.view ?? 'home';
+      let tv = s?.view ?? 'home';
       const ts = s?.stage;
-      skipPush.current = (tv === 'work' ? `work:${ts ?? stageRef.current}` : tv) !== keyRef.current; // 変わらないなら、次の遷移を飛ばさない
+      if (tv === 'forecast-theme' && !s?.themeId) tv = 'forecast';
+      if (tv === 'forecast-case') {
+        const sc = caseScopes.current[s?.caseKey];
+        if (sc?.ids?.length) setCaseScope(sc); else tv = 'forecast'; // 範囲を復元できなければ一覧へ
+      }
+      if (s?.themeId) setForecastThemeId(s.themeId);
+      skipPush.current = keyOf(tv, ts ?? stageRef.current, s?.themeId, s?.caseKey) !== keyRef.current; // 変わらないなら、次の遷移を飛ばさない
       setNote(null);
       if (ts) setStage(ts);
       setView(tv);
@@ -101,9 +116,9 @@ function Main() {
   useEffect(() => {
     if (skipPush.current) { skipPush.current = false; return; }
     const cur = window.history.state;
-    const curKey = cur?.view === 'work' ? `work:${cur.stage}` : cur?.view;
+    const curKey = keyOf(cur?.view, cur?.stage, cur?.themeId, cur?.caseKey);
     if (curKey === histKey) return;
-    window.history.pushState({ view, stage: view === 'work' ? stage : undefined }, '');
+    window.history.pushState({ view, stage: view === 'work' ? stage : undefined, themeId: forecastThemeId, caseKey: caseScope?.key }, '');
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [histKey]);
   // ホームに戻ったら、いつも一番上から表示する（開いていた分野は openSubject で保たれる）
@@ -115,13 +130,19 @@ function Main() {
     openTag: (t) => { setTag(t); setView('tag'); },
     openReview: () => { setNote(null); setView('review'); toTop(); },
     openTrap: (id, opts) => {
-      const origin = opts?.note ? { kind: 'note', note: opts.note, view, stage, label: `「${opts.note.title}」の知識シートに戻る` }
+      const origin = opts?.fOrigin ? opts.fOrigin
+        : opts?.note ? { kind: 'note', note: opts.note, view, stage, label: `「${opts.note.title}」の知識シートに戻る` }
         : view === 'work' ? { kind: 'work', stage, label: `STAGE ${stage} の問題に戻る` }
         : view === 'home' ? { kind: 'home', label: 'ホームに戻る' } : null;
       setNote(null);
-      if (opts?.subject) setTf({ subject: opts.subject, chapter: 'all' });
+      if (opts?.trapIds) setTf({ subject: '全部', chapter: 'all', trapIds: opts.trapIds, label: opts.label ?? null });
+      else if (opts?.subject) setTf({ subject: opts.subject, chapter: 'all' });
+      else if (tf.trapIds) setTf({ subject: '全部', chapter: 'all' });
       if (id) setTrapId(id);
-      else if (opts?.subject) {
+      else if (opts?.trapIds) {
+        const first = trapViews({ trapIds: opts.trapIds, merge: true })[0];
+        if (first) setTrapId(first.id);
+      } else if (opts?.subject) {
         const sub = opts.subject;
         const first = trapViews({ chapterIds: sub === '全部' ? undefined : chapters.filter((c) => (c.subject ?? '公共') === sub).map((c) => c.chapterId), merge: true })[0];
         if (first) setTrapId(first.id);
@@ -132,8 +153,45 @@ function Main() {
     },
     goHome: () => setView('home'),
     back: () => setView('home'),
+    // 2027直前予想
+    openForecast: () => { setNote(null); setView('forecast'); toTop(); },
+    openForecastTheme: (id) => { setNote(null); setForecastThemeId(id); setView('forecast-theme'); toTop(); },
+    // themeIds 省略＝全テーマ横断／unmasteredOnly＝未習得だけ／themeId＝1テーマの範囲（戻り先がそのテーマ詳細になる）
+    openForecastCases: ({ themeIds, unmasteredOnly = false, startId, themeId, label } = {}) => {
+      let list = FORECAST_CASES.filter((c) => !themeIds || themeIds.includes(c.themeId));
+      if (unmasteredOnly) list = list.filter((c) => !isCaseMastered(c, prog));
+      if (!list.length) return;
+      const key = themeId ? `t:${themeId}` : unmasteredOnly ? 'all:unmastered' : 'all:all';
+      const sc = { key, ids: list.map((c) => c.id), label: label ?? (themeId ? FORECAST_MAP.get(themeId)?.title : unmasteredOnly ? '未習得だけ' : '全問'), themeId: themeId ?? null, cross: !themeId };
+      caseScopes.current[key] = sc;
+      if (themeId) setForecastThemeId(themeId);
+      setCaseScope(sc);
+      setCaseActId(startId && sc.ids.includes(startId) ? startId : sc.ids[0]);
+      setNote(null); setView('forecast-case'); toTop();
+    },
+    // 要復習の一覧から：その時事ケースがあるテーマの範囲で開く
+    openForecastCase: (id) => {
+      const c = FORECAST_CASE_MAP.get(id);
+      if (c) nav.openForecastCases({ themeIds: [c.themeId], themeId: c.themeId, startId: id });
+    },
+    // 時事ケースの解説から、既存ワークへ橋渡し（work はそのテーマの範囲のまま、戻りは「時事ケースに戻る」）
+    openBridge: (c, b) => {
+      const theme = FORECAST_MAP.get(c.themeId);
+      if (b.stage === 'T') {
+        nav.openTrap(b.id ?? null, { trapIds: forecastIds([c.themeId], 'T'), label: theme?.title, fOrigin: { kind: 'forecast-case', label: '‹ 時事ケースに戻る' } });
+        return;
+      }
+      const focusId = b.id ?? forecastIds([c.themeId], b.stage)[0];
+      nav.go({ name: 'stage', stage: b.stage, focusId, scope: { forecast: { themeIds: [c.themeId], extraIds: b.id ? [b.id] : [], returnTo: 'case', label: theme?.title }, filter: 'all' } });
+    },
     go: (s) => {
-      if (s.name === 'stage') { rebuild(s.scope ?? {}, !!s.scope?.tag || s.scope?.filter === 'weak'); setStage(s.stage); setView('work'); toTop(); }
+      if (s.name === 'stage') {
+        rebuild(s.scope ?? {}, !!s.scope?.tag || s.scope?.filter === 'weak' || !!s.scope?.forecast);
+        setStage(s.stage);
+        const f = s.focusId ? INDEX.get(s.focusId) : null;
+        if (f) { setAct((a) => ({ ...a, [s.stage]: s.focusId })); if (s.stage === 'A') setFocus({ id: s.focusId, n: Date.now(), ch: f.ch.chapterId }); }
+        setView('work'); toTop();
+      }
       else if (s.name === 'tag') { setTag(s.tag); setView('tag'); }
     },
     // opts.weak … 要復習の問題だけを巡回できる範囲で開く／opts.fresh … 未回答の状態で開く
@@ -160,7 +218,7 @@ function Main() {
       else { rebuild({ chapterIds }); setStage('B'); setView('work'); toTop(); }
     },
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [prog, view, stage, last, ids, scope]);
+  }), [prog, view, stage, last, ids, scope, tf]);
 
   // 分野を選んで入ったときは、章番号を分野の中で 1 から振り直して表示する（全部のときは通し番号）
   const local = ['政治', '経済', '公共'].includes(scope.subject);
@@ -201,8 +259,14 @@ function Main() {
   }, [toast]);
 
   // ---- ヘッダー：範囲の名前・タグ・進捗 ----
-  const filterName = FILTERS.find((f) => f.id === scope.filter && f.id !== 'all')?.label;
+  const filterName = FILTERS.find((f) => f.id === scope.filter && f.id !== 'all')?.label ?? (scope.filter === 'unmastered' ? '未習得のみ' : undefined);
   const rangeName = (() => {
+    if (scope.forecast) {
+      const parts = [`直前予想・${scope.forecast.label ?? ''}`];
+      if (filterName) parts.push(filterName);
+      if (scope.sample) parts.push(`ランダム${scope.sample}問`);
+      return parts.join('・');
+    }
     if (scope.tag) return filterName ?? '';
     const parts = [];
     const cid = stage === 'A' && aChap !== 'all' ? [aChap] : scope.chapterIds;
@@ -221,9 +285,22 @@ function Main() {
   let headTitle = rangeName;
   if (view === 'trap') {
     const cids = tf.chapter !== 'all' ? [tf.chapter] : tf.subject === '全部' ? undefined : chapters.filter((c) => (c.subject ?? '公共') === tf.subject).map((c) => c.chapterId);
-    const t = trapTally(trapViews({ chapterIds: cids, merge: tf.chapter === 'all' }), prog);
+    const t = trapTally(tf.trapIds ? trapViews({ trapIds: tf.trapIds, merge: true }) : trapViews({ chapterIds: cids, merge: tf.chapter === 'all' }), prog);
     progress = { prefix: 'ひっかけ対比', unit: UNIT_NAME.T, ...t };
-    headTitle = `ひっかけ対比・${tf.subject === '全部' ? 'すべての章' : tf.subject}${tf.chapter !== 'all' ? `・${chapterName(chapters.find((c) => c.chapterId === tf.chapter))}` : ''}`;
+    headTitle = tf.trapIds ? `ひっかけ対比・${tf.label ?? ''}`
+      : `ひっかけ対比・${tf.subject === '全部' ? 'すべての章' : tf.subject}${tf.chapter !== 'all' ? `・${chapterName(chapters.find((c) => c.chapterId === tf.chapter))}` : ''}`;
+  } else if (view === 'forecast') {
+    headTitle = '2027直前予想・総点検';
+    const t = forecastTally(FORECAST_THEMES.map((x) => x.id), prog).cases;
+    progress = { prefix: '時事ケース', unit: '問', ok: t.ok, total: t.total };
+  } else if (view === 'forecast-theme') {
+    const th = FORECAST_MAP.get(forecastThemeId);
+    headTitle = th ? `直前予想・${circ(th.no)} ${th.title}` : '2027直前予想';
+    const t = forecastTally([forecastThemeId], prog).all;
+    progress = { prefix: '直前予想', unit: '問', ok: t.ok, total: t.total };
+  } else if (view === 'forecast-case') {
+    headTitle = `⚡ 時事ケース・${caseScope?.label ?? ''}`;
+    progress = { prefix: '時事ケース', unit: UNIT_NAME.J, ...caseUnitsTally(caseScope?.ids ?? [], prog) };
   } else if (view === 'review') {
     headTitle = '要復習の一覧';
   } else {
@@ -238,11 +315,23 @@ function Main() {
     shuffled: !!order[stage], onShuffle: () => shuffleStage(stage), onUnshuffle: () => unshuffle(stage),
   };
   const sheet = <Sheet note={note} onClose={() => setNote(null)} />;
+  // 2027直前予想の範囲で開いた STAGE A/B/C：戻り先は「時事ケース」「テーマ詳細」「一覧」のどれか
+  const fb = view === 'work' ? scope.forecast : null;
+  const fbBack = !fb ? null
+    : fb.returnTo === 'case' ? { label: '時事ケースに戻る', go: () => setView('forecast-case') }
+    : fb.themeIds?.length === 1 ? { label: `${FORECAST_MAP.get(fb.themeIds[0])?.title ?? 'テーマ'}に戻る`, go: () => { setForecastThemeId(fb.themeIds[0]); setView('forecast-theme'); } }
+    : { label: '直前予想一覧に戻る', go: () => setView('forecast') };
+  const forecastBack = (onClick, label) => (
+    <button type="button" onClick={() => { onClick(); toTop(); }} data-forecast-back className="mb-2 inline-flex min-h-10 items-center gap-1 rounded-full bg-white px-3 text-xs font-bold text-indigo-700 ring-1 ring-slate-200 active:bg-indigo-50">‹ {label}</button>
+  );
+  const finishCases = () => { setView(caseScope?.themeId ? 'forecast-theme' : 'forecast'); toTop(); };
   const backFromTrap = () => {
     const o = trapOrigin;
     if (!o) { setView('home'); return; }
     if (o.kind === 'note') { setStage(o.stage); setView(o.view); setNote(o.note); }
     else if (o.kind === 'work') { setStage(o.stage); setView('work'); }
+    else if (o.kind === 'forecast-case') setView('forecast-case');
+    else if (o.kind === 'forecast-theme') setView('forecast-theme');
     else setView('home');
     toTop();
   };
@@ -266,6 +355,10 @@ function Main() {
           onWeak={() => nav.openReview()} weakActive={view === 'review'} weak={weakN}
           progress={view === 'review' ? null : progress} onHome={() => setView('home')} />
         <main className="mx-auto max-w-lg px-4 pb-24 pt-4">
+          {fbBack && forecastBack(fbBack.go, fbBack.label)}
+          {view === 'forecast' && <ForecastList />}
+          {view === 'forecast-theme' && forecastThemeId && <ForecastTheme key={forecastThemeId} themeId={forecastThemeId} />}
+          {view === 'forecast-case' && caseScope && <ForecastCase scope={caseScope} activeId={caseActId} setActiveId={setCaseActId} onBack={finishCases} />}
           {view === 'trap' && <Trap local={tf.subject !== '全部'} setId={trapId} onPick={setTrapId} tf={tf} setTf={setTf} origin={trapOrigin} onBack={backFromTrap} />}
           {view === 'review' && <Review />}
           {view === 'work' && stage === 'A' && <StageA {...common} chap={aChap} setChap={setAChap} focus={focus} consumeFocus={() => setFocus(null)} />}

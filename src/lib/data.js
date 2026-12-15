@@ -1,4 +1,5 @@
 import { isObj, lab, poolVals, shuffled } from './util.js';
+import forecastData from '../data/forecast-2027.json';
 
 // 正規化済みJSON（scripts/build-data.mjs が出力）を読む
 export const chapters = Object.values(
@@ -67,20 +68,27 @@ export const FILTERS = [
   { id: 'past', label: '共テ過去問だけ' },
 ];
 
-// scope: { chapterIds?, filter?, tag?, onlyId? } に合う問題を [{ item, ch }] で返す
+// scope: { chapterIds?, filter?, tag?, onlyId?, forecast? } に合う問題を [{ item, ch }] で返す
+//   scope.forecast = { themeIds, extraIds? } … 2027直前予想：そのテーマの該当問題IDだけに限る（extraIds は橋渡しで開いた問題の追加分）
+//   filter 'unmastered' … まだ習得済みでない問題だけ（FILTERS 自体は増やさない）
 export function entries(stage, scope = {}, prog) {
-  const { chapterIds, filter = 'all', tag, onlyId } = scope;
+  const { chapterIds, filter = 'all', tag, onlyId, forecast } = scope;
+  const fset = forecast
+    ? new Set([...forecastIds(forecast.themeIds, stage), ...(forecast.extraIds ?? []).filter((id) => INDEX.get(id)?.stage === stage)])
+    : null;
   const out = [];
   for (const ch of chapters) {
     if (chapterIds && !chapterIds.includes(ch.chapterId)) continue;
     for (const item of ch[STAGES[stage].key]) {
       if (onlyId && item.id !== onlyId) continue;
+      if (fset && !fset.has(item.id)) continue;
       if (tag && !(item.tags ?? []).includes(tag)) continue;
       let ok = true;
       if (filter === 'weak') ok = unitsOf(stage, item).some((k) => isWeakKey(prog, k)) || (!!prog.keep?.[item.id] && !isMastered(stage, item, prog));
       else if (filter === 'person') ok = (stage === 'A' && item.cat === 'person') || (stage === 'B' && hasPerson(item));
       else if (filter === 'matrix') ok = stage === 'B' && hasMatrix(item);
       else if (filter === 'past') ok = stage === 'C';
+      else if (filter === 'unmastered') ok = !isMastered(stage, item, prog);
       if (ok) out.push({ item, ch });
     }
   }
@@ -199,7 +207,7 @@ export const resolveList = (ids, order) => {
 //   STAGE C＝問題1問、ひっかけ対比＝設問1つ。分母は「いま見ている画面（ステージ・範囲）」の総数。
 //   記録そのもの（mark / wrong）は、ステップ2からの形のまま。
 // ---------------------------------------------------------------------------
-export const UNIT_NAME = { A: '用語', B: '問', C: '問', T: '設問' };
+export const UNIT_NAME = { A: '用語', B: '問', C: '問', T: '設問', J: '小問' };
 export const stageTally = (stage, scope, prog) => tally(entries(stage, scope, prog), stage, prog);
 
 // ---- 分野（公共・政治・経済） ----
@@ -232,8 +240,10 @@ export function weakSummary(prog) {
     if (r && !isMastered(r.stage, r.item, prog)) byId.set(id, { id, stage: r.stage, item: r.item, ch: r.ch, pin: 0, wrong: 0, held: true });
   }
   const trapKeys = [];
+  const jijiKeys = [];
   for (const k of keys) {
     if (k.startsWith('trap:')) { trapKeys.push(k); continue; }
+    if (k.startsWith('jiji:')) { jijiKeys.push(k); continue; }
     const id = k.split('#')[0];
     const r = INDEX.get(id);
     if (!r) continue;
@@ -242,7 +252,7 @@ export function weakSummary(prog) {
     if (prog.wrong[k]) e.wrong++; else e.pin++;
     byId.set(id, e);
   }
-  const out = { A: [], B: [], C: [], T: [] };
+  const out = { A: [], B: [], C: [], T: [], J: [] };
   for (const e of byId.values()) out[e.stage].push(e);
   for (const s of STAGE_IDS) out[s].sort((a, b) => ORDER.get(a.id) - ORDER.get(b.id));
   for (const k of trapKeys) {
@@ -251,9 +261,18 @@ export function weakSummary(prog) {
     const prompt = set?.prompts[Number(i)];
     if (prompt) out.T.push({ key: k, set, idx: Number(i), prompt, pinned: prog.mark[k] === 'pin', wrong: !!prog.wrong[k] });
   }
+  // ⚡ 時事ケース：ox・data_choice は問題ID、sort は「問題ID#設問番号」が記録のキー
+  for (const k of jijiKeys) {
+    const [cid, i] = k.split('#');
+    const caseItem = FORECAST_CASE_MAP.get(cid);
+    if (!caseItem) continue;
+    out.J.push({ key: k, caseItem, theme: FORECAST_MAP.get(caseItem.themeId), idx: i === undefined ? undefined : Number(i), pinned: prog.mark[k] === 'pin', wrong: !!prog.wrong[k] });
+  }
+  const jOrder = (e) => FORECAST_CASES.indexOf(e.caseItem) * 100 + (e.idx ?? 0);
+  out.J.sort((a, b) => jOrder(a) - jOrder(b));
   return out;
 }
-export const weakCount = (prog) => { const w = weakSummary(prog); return w.A.length + w.B.length + w.C.length + w.T.length; };
+export const weakCount = (prog) => { const w = weakSummary(prog); return w.A.length + w.B.length + w.C.length + w.T.length + w.J.length; };
 
 // ---- 知識シート（notes）の引き当て ----
 // 本文中の語句（空欄の答え・キーワード）に対応する知識シートのIDを返す
@@ -383,8 +402,10 @@ const trapPrompts = (t) => t.prompts.map((p, idx) => ({ ...p, setId: t.id, idx, 
 //   merge=true  … 同じペア（用語の組）が複数の章にあるときは1件にまとめ、設問は全部あわせて出す。
 //                 属する章は chs に全部入れる。同じ設問文は1つにする。データそのものは変えない。
 // 各設問の記録キーは、元のセルのまま（trap:セットID#番号）
-export function trapViews({ chapterIds, merge = false } = {}) {
-  const src = chapterIds ? traps.filter((t) => chapterIds.includes(t.ch.chapterId)) : traps;
+//   trapIds … 2027直前予想：そのテーマの対比セットIDだけに絞る（null / 未指定なら絞らない）
+export function trapViews({ chapterIds, trapIds, merge = false } = {}) {
+  const idSet = trapIds ? new Set(trapIds) : null;
+  const src = traps.filter((t) => (!chapterIds || chapterIds.includes(t.ch.chapterId)) && (!idSet || idSet.has(t.id)));
   if (!merge) return src.map((t) => ({ id: t.id, items: t.items, chs: [t.ch], origIds: [t.id], prompts: trapPrompts(t) }));
   const m = new Map();
   for (const t of src) {
@@ -452,4 +473,75 @@ export function searchNotes(q, limit = 20) {
     }
   }
   return out.sort((a, b) => a.rank - b.rank).slice(0, limit);
+}
+
+// ---------------------------------------------------------------------------
+// 2027直前予想（scripts/build-data.mjs が data-src/forecast-2027.json から src/data/forecast-2027.json を出力）
+//   テーマごとの該当問題ID（items.A/B/C/T）と、⚡時事ケース（cases）を持つ。
+//   時事ケースの記録キー：ox・data_choice＝c.id、sort＝`${c.id}#${設問番号}`（どれも "jiji:" で始まる）
+// ---------------------------------------------------------------------------
+export const FORECAST = forecastData;
+export const FORECAST_VIDEOS = forecastData.videos ?? {};
+export const FORECAST_GROUPS = forecastData.groups ?? [];
+export const FORECAST_THEMES = [...(forecastData.themes ?? [])].sort((a, b) => a.no - b.no);
+export const FORECAST_MAP = new Map(FORECAST_THEMES.map((t) => [t.id, t]));
+export const FORECAST_CASES = FORECAST_THEMES.flatMap((t) => (t.cases ?? []).map((c) => ({ ...c, themeId: t.id })));
+export const FORECAST_CASE_MAP = new Map(FORECAST_CASES.map((c) => [c.id, c]));
+// 総合の進捗（ホームのバナー）に数えるテーマ：STEP1＋STEP2（STEP3の補強は含めない）
+export const FORECAST_CORE_IDS = FORECAST_THEMES.filter((t) => t.group !== 'step3').map((t) => t.id);
+
+export const FORECAST_CASE_KIND = {
+  ox: { label: '即答', icon: '⭕', badge: '⭕❌ 即答ケース' },
+  data_choice: { label: '数値表4択', icon: '📊', badge: '📊 リアル数値表4択' },
+  sort: { label: '仕分け', icon: '⚖', badge: '⚖ 仕分けボード' },
+};
+
+export const caseUnitKeys = (c) => (c.type === 'sort' ? c.prompts.map((_, i) => `${c.id}#${i}`) : [c.id]);
+export const isCaseMastered = (c, prog) => caseUnitKeys(c).every((k) => prog.mark[k] === 'ok' && !prog.wrong[k]);
+export const isCaseWeak = (c, prog) => caseUnitKeys(c).some((k) => isWeakKey(prog, k));
+export function caseStatus(c, prog) {
+  const ks = caseUnitKeys(c);
+  if (ks.some((k) => prog.wrong[k])) return 'wrong';
+  if (ks.some((k) => prog.mark[k] === 'pin')) return 'pin';
+  if (ks.every((k) => prog.mark[k] === 'ok')) return 'ok';
+  return 'none';
+}
+// 時事ケースの数え方：1問（sort は1つのボード）が1単位。状態は itemStatus と同じ規則（誤答＞ピン＞OK）
+export function caseTally(caseList, prog) {
+  let ok = 0, pin = 0, wrong = 0;
+  for (const c of caseList) {
+    const st = caseStatus(c, prog);
+    if (st === 'wrong') wrong++; else if (st === 'pin') pin++; else if (st === 'ok') ok++;
+  }
+  return { total: caseList.length, ok, pin, wrong };
+}
+
+// 複数テーマの該当ID（重複は1つにまとめる）。stage は 'A' | 'B' | 'C' | 'T'（T はひっかけ対比のセットID）
+export function forecastIds(themeIds, stage) {
+  const seen = new Set();
+  const out = [];
+  for (const tid of themeIds ?? []) {
+    for (const id of FORECAST_MAP.get(tid)?.items?.[stage] ?? []) if (!seen.has(id)) { seen.add(id); out.push(id); }
+  }
+  return out;
+}
+export const forecastCases = (themeIds) => FORECAST_CASES.filter((c) => (themeIds ?? []).includes(c.themeId));
+
+// テーマ群の進捗（テーマをまたいで重複する問題は1回だけ数える）
+//   cases … 時事ケース／A・B・C … 基礎ワーク／T … 対比（設問単位）／base … A・B・C・T の合計／all … 全部の合計
+export function forecastTally(themeIds, prog) {
+  const out = { cases: caseTally(forecastCases(themeIds), prog) };
+  for (const s of STAGE_IDS) out[s] = tally(forecastIds(themeIds, s).map((id) => INDEX.get(id)).filter(Boolean).map((r) => ({ item: r.item })), s, prog);
+  let total = 0, ok = 0, pin = 0, wrong = 0;
+  for (const v of trapViews({ trapIds: forecastIds(themeIds, 'T'), merge: true })) {
+    for (const p of v.prompts) {
+      total++;
+      if (prog.wrong[p.key]) wrong++; else if (prog.mark[p.key] === 'pin') pin++; else if (prog.mark[p.key] === 'ok') ok++;
+    }
+  }
+  out.T = { total, ok, pin, wrong };
+  const sum = (keys) => keys.reduce((a, k) => ({ total: a.total + out[k].total, ok: a.ok + out[k].ok, pin: a.pin + out[k].pin, wrong: a.wrong + out[k].wrong }), { total: 0, ok: 0, pin: 0, wrong: 0 });
+  out.base = sum(['A', 'B', 'C', 'T']);
+  out.all = sum(['cases', 'A', 'B', 'C', 'T']);
+  return out;
 }

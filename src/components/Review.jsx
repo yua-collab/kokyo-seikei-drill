@@ -2,6 +2,7 @@ import { Pin, PinOff, X } from 'lucide-react';
 import { useProgress } from '../lib/store.jsx';
 import { useNav } from '../lib/nav.js';
 import { STAGES, STAGE_IDS, aLabel, bLabel, cLabel, chapterShort, weakSummary } from '../lib/data.js';
+import { circ } from '../lib/util.js';
 
 // 要復習の一覧：ピン留めした・まちがえた問題・用語・対比の設問を、ステージをまたいで並べる。
 // 行をタップするとその問題・用語へ飛ぶ。ピン留めも、まちがいの記録も、行の右のボタンで外せる
@@ -32,9 +33,9 @@ function Row({ badge, ch, title, pin, wrong, held, onOpen, onUnpin, onClearWrong
 
 export default function Review() {
   const prog = useProgress();
-  const { jump, openTrap } = useNav();
+  const { jump, openTrap, openForecastCase } = useNav();
   const w = weakSummary(prog);
-  const total = w.A.length + w.B.length + w.C.length + w.T.length;
+  const total = w.A.length + w.B.length + w.C.length + w.T.length + w.J.length;
   const unpinItem = (e) => {
     // その問題・用語のピンを外す（B は空欄・設問ごとのキーなので、ピンのキーを全部外す）
     for (const k of Object.keys(prog.mark)) if (prog.mark[k] === 'pin' && (k === e.id || k.startsWith(`${e.id}#`))) prog.pin(k, false);
@@ -62,6 +63,14 @@ export default function Review() {
           <h3 className="mb-1.5 flex items-center gap-2 text-sm font-extrabold"><span className={`rounded-md px-2 py-0.5 text-xs text-white ${TONE.T}`}>⚖ 対比</span>ひっかけ対比<span className="text-xs font-bold text-slate-400">{w.T.length}件</span></h3>
           <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
             {w.T.map((e) => <Row key={e.key} ch={chapterShort(e.set.ch)} title={`${e.set.items.slice(0, 2).join('／')}：Q${e.idx + 1}`} pin={e.pinned ? 1 : 0} wrong={e.wrong ? 1 : 0} onOpen={() => openTrap(e.set.id)} onUnpin={e.pinned ? () => prog.pin(e.key, false) : null} onClearWrong={e.wrong ? () => prog.setWrong(e.key, false) : null} />)}
+          </ul>
+        </section>
+      )}
+      {w.J.length > 0 && (
+        <section className="mb-5" data-review-stage="J">
+          <h3 className="mb-1.5 flex items-center gap-2 text-sm font-extrabold"><span className="rounded-md bg-orange-500 px-2 py-0.5 text-xs text-white">⚡ 時事</span>時事ケース<span className="text-xs font-bold text-slate-400">{w.J.length}件</span></h3>
+          <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
+            {w.J.map((e) => <Row key={e.key} ch={`⚡${circ(e.theme?.no ?? 0)}`} title={`${e.caseItem.title}${e.idx !== undefined ? `：Q${e.idx + 1}` : ''}`} pin={e.pinned ? 1 : 0} wrong={e.wrong ? 1 : 0} onOpen={() => openForecastCase(e.caseItem.id)} onUnpin={e.pinned ? () => prog.pin(e.key, false) : null} onClearWrong={e.wrong ? () => prog.setWrong(e.key, false) : null} />)}
           </ul>
         </section>
       )}
