@@ -211,7 +211,7 @@ function Main() {
     else if (!cid) parts.push('すべての章');
     else parts.push(`${cid.length}章をまとめて`);
     if (filterName) parts.push(filterName);
-    if (scope.sample) parts.push(stage === 'A' && aChap !== 'all' ? `ランダム${scope.sample}問のうちこの章` : `ランダム${scope.sample}問`);
+    if (scope.sample) parts.push(stage === 'A' && aChap !== 'all' ? `${scope.sample}問のうちこの章` : `${scope.sample}問ずつ`);
     return parts.join('・');
   })();
   const clearTag = () => rebuild({ ...scope, tag: undefined });
@@ -233,7 +233,8 @@ function Main() {
 
   const common = {
     list, activeId, setActiveId: (id) => setAct((a) => ({ ...a, [stage]: id })),
-    local, filter: scope.filter, onBatchEnd: scope.sample ? () => setBatchDone(true) : null,
+    local, filter: scope.filter, batchSize: scope.sample ?? null,
+    onBatchEnd: scope.sample ? () => { const { sample, ...rest } = scope; const remain = entries(stage, rest, prog).some((e) => !seen[stage].includes(e.item.id)); nextBatch(stage, !remain); } : null,
     shuffled: !!order[stage], onShuffle: () => shuffleStage(stage), onUnshuffle: () => unshuffle(stage),
   };
   const sheet = <Sheet note={note} onClose={() => setNote(null)} />;
@@ -267,14 +268,9 @@ function Main() {
         <main className="mx-auto max-w-lg px-4 pb-24 pt-4">
           {view === 'trap' && <Trap local={tf.subject !== '全部'} setId={trapId} onPick={setTrapId} tf={tf} setTf={setTf} origin={trapOrigin} onBack={backFromTrap} />}
           {view === 'review' && <Review />}
-          {view === 'work' && batchDone && scope.sample && (
-            <BatchDone stage={stage} size={scope.sample} total={entries(stage, { ...scope, sample: undefined }, prog).length}
-              seenN={seen[stage].length} ok={rangeTally(rangeEntries, stage, prog).ok} n={rangeEntries.length}
-              onNext={() => nextBatch(stage)} onRestart={() => nextBatch(stage, true)} onHome={() => setView('home')} />
-          )}
-          {view === 'work' && !(batchDone && scope.sample) && stage === 'A' && <StageA {...common} chap={aChap} setChap={setAChap} focus={focus} consumeFocus={() => setFocus(null)} />}
-          {view === 'work' && !(batchDone && scope.sample) && stage === 'B' && <StageB {...common} />}
-          {view === 'work' && !(batchDone && scope.sample) && stage === 'C' && <StageC {...common} />}
+          {view === 'work' && stage === 'A' && <StageA {...common} chap={aChap} setChap={setAChap} focus={focus} consumeFocus={() => setFocus(null)} />}
+          {view === 'work' && stage === 'B' && <StageB {...common} />}
+          {view === 'work' && stage === 'C' && <StageC {...common} />}
         </main>
       </div>
       {sheet}

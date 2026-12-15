@@ -329,7 +329,7 @@ const chipsOf = (p, b) => {
   return pool ? [...new Set(poolVals(pool))] : null;
 };
 
-function ProblemB({ p, ch, mode, filter, saved, onSave, onPrev, onNext, onEnd, hasPrev, hasNext }) {
+function ProblemB({ p, ch, mode, filter, saved, onSave, onPrev, onNext, onEnd, batchSize, hasPrev, hasNext }) {
   const prog = useProgress();
   const personOnly = filter === 'person';
   // 「人物名だけ」のときは、人物名の空欄だけを出題する。ほかの空欄は答えを表示した状態にする
@@ -504,7 +504,7 @@ function ProblemB({ p, ch, mode, filter, saved, onSave, onPrev, onNext, onEnd, h
 
       <div className="mt-6 flex items-center justify-between gap-3">
         <button type="button" disabled={!hasPrev} onClick={onPrev} className="flex min-h-12 flex-1 items-center justify-center gap-1 rounded-2xl border border-slate-200 bg-white text-sm font-bold text-slate-600 active:bg-slate-50 disabled:opacity-30"><ChevronLeft className="h-4 w-4" />前の問題</button>
-        <button type="button" disabled={!hasNext && !onEnd} data-next-or-end onClick={hasNext ? onNext : onEnd} className={`flex min-h-12 flex-1 items-center justify-center gap-1 rounded-2xl text-sm font-bold active:scale-95 disabled:opacity-30 ${done ? 'bg-emerald-600 text-white' : 'bg-indigo-600 text-white'}`}>{!hasNext && onEnd ? 'この回を終える' : done ? '✓ 次の問題へ' : '次の問題'}<ChevronRight className="h-4 w-4" /></button>
+        <button type="button" disabled={!hasNext && !onEnd} data-next-or-end onClick={hasNext ? onNext : onEnd} className={`flex min-h-12 flex-1 items-center justify-center gap-1 rounded-2xl text-sm font-bold active:scale-95 disabled:opacity-30 ${done ? 'bg-emerald-600 text-white' : 'bg-indigo-600 text-white'}`}>{!hasNext && onEnd ? `次の${batchSize}問へ` : done ? '✓ 次の問題へ' : '次の問題'}<ChevronRight className="h-4 w-4" /></button>
       </div>
 
       {/* 選択チップ：画面下のポップオーバー（本文の最後にこの分の余白を自動で入れる） */}
@@ -540,7 +540,7 @@ const SAVED_B = { current: {} };
 // 要復習・タグから開いたときは、前に解いた画面の状態（解いた空欄の表示）を捨てて、未回答の状態で開く
 export const resetSavedB = (id) => { delete SAVED_B.current[id]; };
 
-export default function StageB({ filter, list, activeId, setActiveId, shuffled, onShuffle, onUnshuffle, local, onBatchEnd }) {
+export default function StageB({ filter, list, activeId, setActiveId, shuffled, onShuffle, onUnshuffle, local, onBatchEnd, batchSize }) {
   const prog = useProgress();
   const [mode, setMode] = useState('quiz'); // 'quiz'（演習）| 'sheet'（さらう）
   const saved = SAVED_B;
@@ -566,7 +566,7 @@ export default function StageB({ filter, list, activeId, setActiveId, shuffled, 
         <Seg label="モード" value={mode} set={setMode} items={[['quiz', '演習（選択）'], ['sheet', 'さらう（赤シート）', null, 'text-rose-600']]} />
       </div>
       <ProblemB key={item.id} p={item} ch={ch} mode={mode} filter={filter} saved={saved.current[item.id]} onSave={(s) => { saved.current[item.id] = s; }}
-        onPrev={() => go(-1)} onNext={() => go(1)} onEnd={onBatchEnd} hasPrev={idx > 0} hasNext={idx < list.length - 1} />
+        onPrev={() => go(-1)} onNext={() => go(1)} onEnd={onBatchEnd} batchSize={batchSize} hasPrev={idx > 0} hasNext={idx < list.length - 1} />
     </div>
   );
 }

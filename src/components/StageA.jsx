@@ -16,7 +16,7 @@ const Cat = ({ item }) => (
 
 const answerText = (item) => item.answer ?? '（解答なし・紙面で確認）';
 
-export default function StageA({ list, activeId, setActiveId, shuffled, onShuffle, onUnshuffle, chap, setChap, focus, consumeFocus, local, onBatchEnd }) {
+export default function StageA({ list, activeId, setActiveId, shuffled, onShuffle, onUnshuffle, chap, setChap, focus, consumeFocus, local, onBatchEnd, batchSize }) {
   const prog = useProgress();
   const { goHome } = useNav();
   const guard = useTapGuard();
@@ -146,7 +146,7 @@ export default function StageA({ list, activeId, setActiveId, shuffled, onShuffl
               </div>
             );
           })}
-          {onBatchEnd && <button type="button" data-batch-end onClick={onBatchEnd} className="mt-2 min-h-12 w-full rounded-2xl bg-emerald-500 text-sm font-bold text-white shadow-sm active:scale-95">この回を終える ›</button>}
+          {onBatchEnd && <button type="button" data-batch-end onClick={onBatchEnd} className="mt-2 min-h-12 w-full rounded-2xl bg-emerald-500 text-sm font-bold text-white shadow-sm active:scale-95">次の{batchSize}問へ ›</button>}
         </div>
       ) : finished ? (
         <Done title="この範囲を終えました 🎉" sub={`OK ${okCount}／${inChap.length}問`}

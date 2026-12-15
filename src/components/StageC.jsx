@@ -462,7 +462,7 @@ function UnsupportedC({ p, ch, onNext, last, onRetry, endLabel }) {
 
 const VIEWS = { error_correction: ErrorCorrection, matching: Matching, cloze_combo: Cloze, choice: Choice, unsupported: UnsupportedC };
 
-export default function StageC({ list, activeId, setActiveId, shuffled, onShuffle, onUnshuffle, local, onBatchEnd }) {
+export default function StageC({ list, activeId, setActiveId, shuffled, onShuffle, onUnshuffle, local, onBatchEnd, batchSize }) {
   const prog = useProgress();
   const [tries, setTries] = useState({}); // 「解き直す」を押した回数（問題ごと）。画面をまっさらにするために使う
   if (!list.length) return <Empty message="STAGE C に表示できる問題がありません（要復習フィルタや絞り込みを確認してください）。" />;
@@ -478,7 +478,7 @@ export default function StageC({ list, activeId, setActiveId, shuffled, onShuffl
         <Pills flush items={pills} activeId={item.id} onPick={(id) => { setActiveId(id); window.scrollTo?.({ top: 0, behavior: 'auto' }); }} />
         <ShuffleBtns shuffled={shuffled} onShuffle={onShuffle} onUnshuffle={onUnshuffle} />
       </div>
-      <View key={`${item.id}:${tries[item.id] ?? 0}`} p={item} ch={ch} onNext={() => (i === list.length - 1 && onBatchEnd ? onBatchEnd() : go(1))} last={i === list.length - 1 && !onBatchEnd} endLabel={i === list.length - 1 && onBatchEnd ? 'この回を終える' : undefined} onRetry={retry} />
+      <View key={`${item.id}:${tries[item.id] ?? 0}`} p={item} ch={ch} onNext={() => (i === list.length - 1 && onBatchEnd ? onBatchEnd() : go(1))} last={i === list.length - 1 && !onBatchEnd} endLabel={i === list.length - 1 && onBatchEnd ? `次の${batchSize}問へ` : undefined} onRetry={retry} />
       <ReviewFlags review={item.review} />
       <TagChips tags={item.tags} />
     </div>
