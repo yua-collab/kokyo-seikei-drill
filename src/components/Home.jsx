@@ -182,7 +182,7 @@ export default function Home({ open, setOpen, filter, setFilter }) {
 
   return (
     <main className="mx-auto max-w-lg px-4 pb-16 pt-5">
-      <h1 className="flex items-center gap-2 text-xl font-extrabold"><BookOpen className="text-indigo-600" />共通テスト「公共」最速周回ワーク</h1>
+      <h1 className="flex items-center gap-2 text-xl font-extrabold"><BookOpen className="text-indigo-600" />公共・政経ドリル</h1>
       <p className="mt-1 text-[11px] leading-relaxed text-slate-500">習得済み＝✓OKの数。A＝用語1つ、B＝セット1つ、C＝問題1問、ひっかけ＝設問1つ。</p>
 
       <button type="button" disabled={chs.length === 0} data-resume onClick={() => resume(lastInSel ? last : null, chapterIds)}
@@ -191,13 +191,22 @@ export default function Home({ open, setOpen, filter, setFilter }) {
         {lastInSel && <span className="block text-[11px] font-medium text-indigo-200">最後に開いた問題：{refTitle(last)}</span>}
       </button>
 
-      <button type="button" onClick={openReview} data-open-review className="mt-2 flex min-h-11 w-full items-center justify-between rounded-2xl border border-amber-200 bg-amber-50 px-4 text-sm font-bold text-amber-800 active:bg-amber-100">
-        <span className="flex items-center gap-1.5"><Pin className="h-4 w-4" />要復習の一覧（{weakN}件）</span><span>›</span>
-      </button>
-
-      <button type="button" onClick={() => setRandomAll(true)} data-random-all className="mt-2 flex min-h-11 w-full items-center justify-between rounded-2xl border border-emerald-300 bg-emerald-50 px-4 text-sm font-bold text-emerald-800 active:bg-emerald-100">
-        <span className="flex items-center gap-1.5"><Dices className="h-4 w-4" />全部（全体ランダム出題）</span><span>›</span>
-      </button>
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        <button type="button" onClick={openReview} data-open-review className="flex min-h-11 items-center justify-between rounded-2xl border border-amber-200 bg-amber-50 px-3 text-sm font-bold text-amber-800 active:bg-amber-100">
+          <span className="flex items-center gap-1.5"><Pin className="h-4 w-4" />要復習（{weakN}件）</span><span>›</span>
+        </button>
+        {views.length > 0 && (
+          <button type="button" onClick={() => openTrap(null, { subject: open ?? '全部' })}
+            className="row-span-2 flex items-center justify-between gap-2 rounded-2xl border-2 border-indigo-200 bg-white px-3 py-2 text-left active:bg-indigo-50">
+            <span className="min-w-0"><span className="block text-sm font-bold text-indigo-700" data-trap-scope>⚖ {open ? `${open}のひっかけ対比` : 'ひっかけ対比'}</span>
+              <span className="text-xs text-slate-500"><span className="whitespace-nowrap">{views.length}セット</span>・<span className="whitespace-nowrap">設問{trapCount(views)}</span>・<span className="whitespace-nowrap">正解{tt.ok}</span></span></span>
+            <span className="shrink-0 text-indigo-500">›</span>
+          </button>
+        )}
+        <button type="button" onClick={() => setRandomAll(true)} data-random-all className="flex min-h-11 items-center justify-between rounded-2xl border border-emerald-300 bg-emerald-50 px-3 text-sm font-bold text-emerald-800 active:bg-emerald-100">
+          <span className="flex items-center gap-1.5"><Dices className="h-4 w-4" />全部（ランダム）</span><span>›</span>
+        </button>
+      </div>
       {randomAll && <RandomAll filter={filter} prog={prog} go={go} onClose={() => setRandomAll(false)} />}
 
       <div ref={filterRow} className="no-scrollbar relative -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1" role="radiogroup" aria-label="絞り込み">
@@ -208,15 +217,6 @@ export default function Home({ open, setOpen, filter, setFilter }) {
           </button>
         ))}
       </div>
-
-      {views.length > 0 && (
-        <button type="button" onClick={() => openTrap(null, { subject: open ?? '全部' })}
-          className="mt-3 flex w-full items-center justify-between gap-3 rounded-2xl border-2 border-indigo-200 bg-white px-4 py-3 text-left active:bg-indigo-50">
-          <span className="min-w-0"><span className="block font-bold text-indigo-700" data-trap-scope>⚖ {open ? `${open}のひっかけ対比` : 'ひっかけ対比（全分野）'}</span>
-            <span className="text-xs text-slate-500">似た用語を並べて違いを確かめる（<span className="whitespace-nowrap">{views.length}セット</span>・<span className="whitespace-nowrap">設問{trapCount(views)}</span>・<span className="whitespace-nowrap">正解{tt.ok}</span>）</span></span>
-          <span className="shrink-0 text-indigo-500">›</span>
-        </button>
-      )}
 
       <div className="mt-4 divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm" data-subject-accordion>
         {SUBJECT_TOGGLES.filter((t) => t.subjects).map((t) => {
