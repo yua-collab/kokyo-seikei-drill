@@ -563,7 +563,7 @@ export default function StageB({ filter, list, activeId, setActiveId, shuffled, 
         <ShuffleBtns shuffled={shuffled} onShuffle={onShuffle} onUnshuffle={onUnshuffle} />
       </div>
       <div className="mb-3">
-        <Seg label="モード" value={mode} set={setMode} items={[['quiz', '演習（選択）'], ['sheet', 'さらう（赤シート）', null, 'text-rose-600']]} />
+        <Seg label="モード" value={mode} set={setMode} items={[['quiz', '演習（選択）'], ['sheet', '赤シート', null, 'text-rose-600']]} />
       </div>
       <ProblemB key={item.id} p={item} ch={ch} mode={mode} filter={filter} saved={saved.current[item.id]} onSave={(s) => { saved.current[item.id] = s; }}
         onPrev={() => go(-1)} onNext={() => go(1)} onEnd={onBatchEnd} batchSize={batchSize} hasPrev={idx > 0} hasNext={idx < list.length - 1} />
