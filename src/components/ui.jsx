@@ -99,7 +99,7 @@ export function Seg({ value, set, items, label }) {
 // 選んだピルを見える位置へ寄せるときは、このバーの中だけを横に動かす（ページ全体は動かさない）
 export function Pills({ items, activeId, onPick, flush = false }) {
   const ref = useRef(null);
-  useLayoutEffect(() => {
+  const place = () => {
     const box = ref.current;
     const el = box?.querySelector('[aria-current="true"]');
     if (!box || !el) return;
@@ -110,13 +110,15 @@ export function Pills({ items, activeId, onPick, flush = false }) {
     const cut = [...box.children].find((c) => c.offsetLeft + c.offsetWidth > left + 1);
     if (cut && cut.offsetLeft < left) left = Math.max(0, cut.offsetLeft - pad);
     // 選んだピルは、右端でも全体が見える位置に
-    left = Math.max(left, el.offsetLeft + el.offsetWidth + pad - w);
+    left = Math.max(left, el.offsetLeft + el.offsetWidth + (flush ? 32 : pad) - w); // flush のときは右端のぼかし（幅32px）に潜り込まない分も取る
     box.scrollLeft = Math.max(0, left);
-  }, [activeId]);
+  };
+  // 描画の直後と、文字・幅が落ち着いたあとの2回そろえる（初回に幅が未確定で、右端が切れたままになるのを防ぐ）
+  useLayoutEffect(() => { place(); const id = requestAnimationFrame(place); return () => cancelAnimationFrame(id); }, [activeId, items.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const multi = new Set(items.map((t) => t.chapter?.id).filter(Boolean)).size > 1;
   let prev = null;
   const bar = (
-    <div ref={ref} className={`no-scrollbar relative flex items-center gap-1.5 overflow-x-auto pb-1.5 ${flush ? 'min-w-0 flex-1 px-3' : '-mx-4 mb-2 px-4'}`}>
+    <div ref={ref} className={`no-scrollbar relative flex items-center gap-1.5 overflow-x-auto pb-1.5 ${flush ? 'min-w-0 flex-1 pl-3 pr-8' : '-mx-4 mb-2 px-4'}`}>
       {items.map((t) => {
         const head = multi && t.chapter && t.chapter.id !== prev;
         prev = t.chapter?.id ?? prev;
@@ -140,8 +142,8 @@ export function Pills({ items, activeId, onPick, flush = false }) {
   return (
     <div className="relative flex min-w-0 flex-1 overflow-hidden">
       {bar}
-      <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-3 bg-gradient-to-r from-slate-100 to-transparent" />
-      <span aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-3 bg-gradient-to-l from-slate-100 to-transparent" />
+      <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-4 bg-gradient-to-r from-slate-100 to-transparent" />
+      <span aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-slate-100 to-transparent" />
     </div>
   );
 }

@@ -4,12 +4,14 @@ import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 // キー: STAGE A/C は問題ID、STAGE B は「問題ID#空欄ID（または設問ID）」、ひっかけ対比は「trap:セットID#番号」
 // 保存形式（KEY・{mark, wrong}）はステップ2から変えていない（保存済みの進捗がそのまま読める）
 const KEY = 'kokyo-progress-v1';
-const empty = { mark: {}, wrong: {} };
+const empty = { mark: {}, wrong: {}, keep: {} };
+// keep：いちど要復習（ピン・誤答）に入った問題ID。その問題の空欄・設問がすべて✓OKになるまで、要復習に残す（1つOKにしただけでは外れない）
+const idOf = (k) => (String(k).startsWith('trap:') ? null : String(k).split('#')[0]);
 
 const load = () => {
   try {
     const v = JSON.parse(localStorage.getItem(KEY));
-    return { mark: v?.mark ?? {}, wrong: v?.wrong ?? {} };
+    return { mark: v?.mark ?? {}, wrong: v?.wrong ?? {}, keep: v?.keep ?? {} };
   } catch {
     return empty;
   }
@@ -38,10 +40,11 @@ export function ProgressProvider({ children }) {
       master: (keys, on = true) => setP((s) => {
         const mark = { ...s.mark };
         const wrong = { ...s.wrong };
+        const keep = { ...s.keep };
         for (const k of [].concat(keys)) {
-          if (on) { mark[k] = 'ok'; delete wrong[k]; } else if (mark[k] === 'ok') delete mark[k];
+          if (on) { if ((wrong[k] || mark[k] === 'pin') && idOf(k)) keep[idOf(k)] = true; mark[k] = 'ok'; delete wrong[k]; } else if (mark[k] === 'ok') delete mark[k];
         }
-        return { mark, wrong };
+        return { mark, wrong, keep };
       }),
       // 要復習ピン：付ける→ピンのみ（OKは外れる）／外す
       pin: (keys, on = true) => setP((s) => {
@@ -55,10 +58,13 @@ export function ProgressProvider({ children }) {
       answer: (k, ok) => setP((s) => {
         const mark = { ...s.mark };
         const wrong = { ...s.wrong };
-        if (ok) { delete wrong[k]; if (mark[k] !== 'pin') mark[k] = 'ok'; }
+        const keep = { ...s.keep };
+        if (ok) { if (wrong[k] && idOf(k)) keep[idOf(k)] = true; delete wrong[k]; if (mark[k] !== 'pin') mark[k] = 'ok'; }
         else { wrong[k] = true; if (mark[k] === 'ok') delete mark[k]; }
-        return { mark, wrong };
+        return { mark, wrong, keep };
       }),
+      // 要復習の一覧から手で外す：「途中」の残しも消す
+      release: (id) => setP((s) => { const keep = { ...s.keep }; delete keep[id]; return { ...s, keep }; }),
       reset: () => setP(empty),
     };
   }, [p]);

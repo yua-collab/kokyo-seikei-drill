@@ -142,10 +142,13 @@ function Main() {
       if (!r) return;
       setNote(null); setBatchDone(false);
       if (opts.weak) rebuild({ filter: 'weak' }, true);
-      else if (view !== 'work') rebuild({}, !!opts.fresh); // 作業画面の外（ホーム・タグなど）から：前の範囲は引き継がない
+      else if (view !== 'work') { rebuild({}, !!opts.fresh); setHomeFilter('all'); } // 作業画面の外（ホーム・タグなど）から：前の範囲は引き継がない
       else if (ids[r.stage].includes(id)) { if (opts.fresh) freshOne(id); } // 飛び先が今の範囲内：絞り込みを保つ
-      else if (scope.chapterIds?.includes(r.ch.chapterId)) rebuild({ chapterIds: scope.chapterIds, subject: scope.subject }, !!opts.fresh); // 章は保ち、比較表だけ等のフィルタだけ外す
-      else rebuild({}, !!opts.fresh); // 範囲外：全体に広げる
+      else if (!scope.chapterIds || scope.chapterIds.includes(r.ch.chapterId)) {
+        // 章は範囲内だが、「人物名だけ」などの絞り込みに入らない飛び先：絞り込みは保ったまま、その1問だけを加える（件数・ホームのピルと食い違わない）
+        setIds((x) => ({ ...x, [r.stage]: [...x[r.stage], id] }));
+        if (opts.fresh) freshOne(id);
+      } else { rebuild({}, !!opts.fresh); setHomeFilter('all'); } // 範囲外：全体に広げる（ホームのピルも「全問通し」に合わせる）
       setStage(r.stage); setAct((a) => ({ ...a, [r.stage]: id }));
       if (r.stage === 'A') setFocus({ id, n: Date.now(), ch: r.ch.chapterId });
       setView('work');

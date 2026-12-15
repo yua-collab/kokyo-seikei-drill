@@ -77,7 +77,7 @@ export function entries(stage, scope = {}, prog) {
       if (onlyId && item.id !== onlyId) continue;
       if (tag && !(item.tags ?? []).includes(tag)) continue;
       let ok = true;
-      if (filter === 'weak') ok = unitsOf(stage, item).some((k) => isWeakKey(prog, k));
+      if (filter === 'weak') ok = unitsOf(stage, item).some((k) => isWeakKey(prog, k)) || (!!prog.keep?.[item.id] && !isMastered(stage, item, prog));
       else if (filter === 'person') ok = (stage === 'A' && item.cat === 'person') || (stage === 'B' && hasPerson(item));
       else if (filter === 'matrix') ok = stage === 'B' && hasMatrix(item);
       else if (filter === 'past') ok = stage === 'C';
@@ -169,7 +169,7 @@ export const CAT_STYLE = {
 // 習得済み＝その問題のすべての単位が OK（誤答の記録が残っているものは除く）
 export const isMastered = (stage, item, prog) =>
   unitsOf(stage, item).every((k) => prog.mark[k] === 'ok' && !prog.wrong[k]);
-export const isWeakItem = (stage, item, prog) => unitsOf(stage, item).some((k) => isWeakKey(prog, k));
+export const isWeakItem = (stage, item, prog) => unitsOf(stage, item).some((k) => isWeakKey(prog, k)) || (!!prog.keep?.[item.id] && !isMastered(stage, item, prog));
 export const isPinnedItem = (stage, item, prog) => unitsOf(stage, item).some((k) => prog.mark[k] === 'pin');
 
 export const unitKeys = unitsOf;
@@ -226,6 +226,11 @@ for (const ch of chapters) for (const s of STAGE_IDS) for (const it of ch[STAGES
 export function weakSummary(prog) {
   const keys = new Set([...Object.keys(prog.wrong).filter((k) => prog.wrong[k]), ...Object.keys(prog.mark).filter((k) => prog.mark[k] === 'pin')]);
   const byId = new Map();
+  // 一度要復習に入って、まだ全部は✓OKになっていない問題（途中）も残す
+  for (const id of Object.keys(prog.keep ?? {})) {
+    const r = INDEX.get(id);
+    if (r && !isMastered(r.stage, r.item, prog)) byId.set(id, { id, stage: r.stage, item: r.item, ch: r.ch, pin: 0, wrong: 0, held: true });
+  }
   const trapKeys = [];
   for (const k of keys) {
     if (k.startsWith('trap:')) { trapKeys.push(k); continue; }
@@ -233,6 +238,7 @@ export function weakSummary(prog) {
     const r = INDEX.get(id);
     if (!r) continue;
     const e = byId.get(id) ?? { id, stage: r.stage, item: r.item, ch: r.ch, pin: 0, wrong: 0 };
+    delete e.held;
     if (prog.wrong[k]) e.wrong++; else e.pin++;
     byId.set(id, e);
   }
@@ -338,7 +344,8 @@ const LOCAL_NO = new Map();
 // ワークの章番号（タイトルの先頭の数字）に統一する。local は互換のため受け取るだけで、番号は変えない
 export const chapterShort = (ch) => {
   const m = ch.title?.match(/^\s*(?:第\s*)?([0-9０-９]+)\s*章?/);
-  return m ? `第${m[1].replace(/[０-９]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 0xfee0))}章` : `第${ch.order}章`;
+  const n = m ? `第${m[1].replace(/[０-９]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 0xfee0))}章` : `第${ch.order}章`;
+  return `${subjectOf(ch)} ${n}`; // 章番号は科目ごとに別なので、科目名を付ける（公共 第1章／政治 第1章）
 };
 
 // ---- ひっかけ対比（trapSets） ----

@@ -21,7 +21,7 @@ const maskAnswer = (text, answer) => {
   return out;
 };
 
-function Prompt({ t, p, i, tone, onSolved, solved }) {
+function Prompt({ t, p, i, tone, onSolved, onRetry, solved }) {
   const prog = useProgress();
   const { jump } = useNav();
   const k = p.key;
@@ -61,6 +61,7 @@ function Prompt({ t, p, i, tone, onSolved, solved }) {
       {solved && (
         <div className="animate-fade-in mt-3 space-y-2">
           <p className="text-sm font-bold text-emerald-700">⭕ 正解：{p.answer}</p>
+          {tries > 0 && <button type="button" data-trap-retry onClick={() => { setBad([]); setTries(0); onRetry(); }} className="min-h-10 rounded-xl border border-indigo-200 bg-white px-3 text-xs font-bold text-indigo-700 active:bg-indigo-50">解き直す（正解すると習得済みに数えます）</button>}
           <div className="rounded-xl border border-rose-200/80 bg-rose-50 p-3 text-sm leading-relaxed text-rose-900"><span className="mr-1 font-bold">共テひっかけ注意：</span><Prose text={p.why} /></div>
           <div className="flex flex-wrap gap-1.5">
             {(p.examTags ?? []).map((x) => <span key={x} className="rounded-full bg-rose-100 px-2 py-1 text-[11px] font-bold text-rose-700">🔥 {x}</span>)}
@@ -182,7 +183,7 @@ export default function Trap({ setId, onPick, tf, setTf, origin, onBack, local =
       </div>
 
       <div className="space-y-5">
-        {t.prompts.map((p, i) => <Prompt key={p.key} t={t} p={p} i={i} tone={i} solved={solved(p)} onSolved={() => mark(p)} />)}
+        {t.prompts.map((p, i) => <Prompt key={p.key} t={t} p={p} i={i} tone={i} solved={solved(p)} onSolved={() => mark(p)} onRetry={() => setSolvedMap((m) => ({ ...m, [p.key]: false }))} />)}
       </div>
       </>)}
     </div>

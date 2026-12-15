@@ -9,7 +9,7 @@ const labelOf = (stage, item) =>
   stage === 'A' ? `${aLabel(item)} ${item.answer ?? ''}` : stage === 'B' ? `${bLabel(item)} ${item.title ?? ''}` : `${cLabel(item)} ${item.source?.label ?? ''}`;
 const TONE = { A: 'bg-sky-500', B: 'bg-indigo-600', C: 'bg-rose-500', T: 'bg-indigo-600' };
 
-function Row({ badge, ch, title, pin, wrong, onOpen, onUnpin, onClearWrong }) {
+function Row({ badge, ch, title, pin, wrong, held, onOpen, onUnpin, onClearWrong }) {
   return (
     <li className="flex items-stretch">
       <button type="button" onClick={onOpen} data-review-row className="flex min-h-12 min-w-0 flex-1 items-center gap-2 px-3 py-2 text-left active:bg-slate-50">
@@ -18,6 +18,7 @@ function Row({ badge, ch, title, pin, wrong, onOpen, onUnpin, onClearWrong }) {
         <span className="flex shrink-0 gap-1 text-[11px] font-bold">
           {pin > 0 && <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-amber-800">📌{pin > 1 ? pin : ''}</span>}
           {wrong > 0 && <span className="rounded-full bg-rose-100 px-1.5 py-0.5 text-rose-700">✕{wrong > 1 ? wrong : ''}</span>}
+          {held && <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-slate-600">途中</span>}
         </span>
       </button>
       {/* 外すボタンは種類ごとに見た目を変える：📌ピン留め＝琥珀色の「ピン外し」／✕まちがい＝赤の「まちがい消去」 */}
@@ -37,9 +38,11 @@ export default function Review() {
   const unpinItem = (e) => {
     // その問題・用語のピンを外す（B は空欄・設問ごとのキーなので、ピンのキーを全部外す）
     for (const k of Object.keys(prog.mark)) if (prog.mark[k] === 'pin' && (k === e.id || k.startsWith(`${e.id}#`))) prog.pin(k, false);
+    prog.release(e.id);
   };
   const clearWrong = (e) => {
     for (const k of Object.keys(prog.wrong)) if (prog.wrong[k] && (k === e.id || k.startsWith(`${e.id}#`))) prog.setWrong(k, false);
+    prog.release(e.id);
   };
   return (
     <div className="pb-10">
@@ -50,7 +53,7 @@ export default function Review() {
         <section key={s} className="mb-5" data-review-stage={s}>
           <h3 className="mb-1.5 flex items-center gap-2 text-sm font-extrabold"><span className={`rounded-md px-2 py-0.5 text-xs text-white ${TONE[s]}`}>STAGE {s}</span>{STAGES[s].name}<span className="text-xs font-bold text-slate-400">{w[s].length}件</span></h3>
           <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
-            {w[s].map((e) => <Row key={e.id} ch={chapterShort(e.ch)} title={labelOf(s, e.item)} pin={e.pin} wrong={e.wrong} onOpen={() => jump(e.id, { weak: true, fresh: true })} onUnpin={e.pin ? () => unpinItem(e) : null} onClearWrong={e.wrong ? () => clearWrong(e) : null} />)}
+            {w[s].map((e) => <Row key={e.id} ch={chapterShort(e.ch)} title={labelOf(s, e.item)} pin={e.pin} wrong={e.wrong} held={e.held} onOpen={() => jump(e.id, { weak: true, fresh: true })} onUnpin={e.pin || e.held ? () => unpinItem(e) : null} onClearWrong={e.wrong ? () => clearWrong(e) : null} />)}
           </ul>
         </section>
       ))}

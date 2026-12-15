@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, ChevronDown, ChevronRight, Dices, Pin, Search } from 'lucide-react';
 import { useProgress } from '../lib/store.jsx';
 import { useNav } from '../lib/nav.js';
@@ -158,6 +158,14 @@ export default function Home({ open, setOpen, filter, setFilter }) {
   const [q, setQ] = useState('');
   const [confirmReset, setConfirmReset] = useState(false);
   const [randomAll, setRandomAll] = useState(false);
+  const filterRow = useRef(null);
+  // 選んでいる絞り込みのピルが、画面の外に隠れないように、行の中でそのピルを見える位置へ寄せる
+  useLayoutEffect(() => {
+    const box = filterRow.current;
+    const el = box?.querySelector('[aria-checked="true"]');
+    if (!box || !el) return;
+    box.scrollLeft = Math.max(0, el.offsetLeft - (box.clientWidth - el.offsetWidth) / 2);
+  }, [filter]);
   const tags = useMemo(tagList, []);
   const shown = q ? tags.filter((t) => normKana(t.tag).includes(normKana(q))).slice(0, 60) : tags.slice(0, 30);
   const found = useMemo(() => searchTerms(q), [q]);
@@ -192,7 +200,7 @@ export default function Home({ open, setOpen, filter, setFilter }) {
       </button>
       {randomAll && <RandomAll filter={filter} prog={prog} go={go} onClose={() => setRandomAll(false)} />}
 
-      <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1" role="radiogroup" aria-label="絞り込み">
+      <div ref={filterRow} className="no-scrollbar relative -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1" role="radiogroup" aria-label="絞り込み">
         {FILTERS.map((f) => (
           <button key={f.id} type="button" role="radio" aria-checked={filter === f.id} onClick={() => setFilter(f.id)}
             className={`h-11 shrink-0 rounded-full px-4 text-sm font-bold ${filter === f.id ? 'bg-indigo-600 text-white' : 'bg-white text-slate-700 ring-1 ring-slate-200'}`}>
