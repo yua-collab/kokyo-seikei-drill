@@ -205,6 +205,7 @@ function Main() {
   // ---- ヘッダー：範囲の名前・タグ・進捗 ----
   const filterName = FILTERS.find((f) => f.id === scope.filter && f.id !== 'all')?.label;
   const rangeName = (() => {
+    if (scope.forecast) return `直前予想：${scope.forecast}`;
     if (scope.tag) return filterName ?? '';
     const parts = [];
     const cid = stage === 'A' && aChap !== 'all' ? [aChap] : scope.chapterIds;
