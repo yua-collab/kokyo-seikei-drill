@@ -137,7 +137,7 @@ export default function StageA({ list, activeId, setActiveId, shuffled, onShuffl
                         {answerText(item)}
                         {item.alt?.length > 0 && <span className="mt-0.5 block text-xs font-medium opacity-80">別名：{item.alt.join('、')}</span>}
                       </>
-                    ) : 'タップして答えを表示'}
+                    ) : '\u00a0'}
                   </div>
                   {ok && <span className="flex items-center gap-1 px-1 text-xs font-bold text-emerald-600"><CheckCircle2 className="h-4 w-4" />OK</span>}
                 </div>
@@ -217,7 +217,7 @@ function Card({ view, idx, setActiveId, flipped, setFlipped, prog, mastered, gua
               {answerText(item)}
               {item.alt?.length > 0 && <div className="mt-1 text-xs font-medium opacity-80">別名：{item.alt.join('、')}</div>}
             </div>
-          ) : <p className="mt-4 text-sm font-semibold text-slate-400">タップして答えを表示</p>}
+          ) : <p className="mt-4 text-sm font-semibold text-slate-400">&nbsp;</p>}
           {flipped && <p className="mt-3 text-xs font-semibold text-slate-400">もう一度タップでOK → 次へ</p>}
         </div>
         <div className="flex items-center justify-between text-[11px] text-slate-400">
