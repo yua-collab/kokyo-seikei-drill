@@ -212,7 +212,7 @@ function ChoiceQ({ p, ch, q, k, ex, onJudged }) {
   const check = () => {
     if (same(sel)) { record(true); setDone(true); } else { record(false); buzz('multi'); }
   };
-  const peek = () => { setPeeked(true); setDone(true); setSel(want); };
+  const peek = () => { record(false); setPeeked(true); setDone(true); setSel(want); }; // 答えを見たら誤答として記録（初回のみ。既に誤答済みならそのまま）
 
   return (
     <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
@@ -250,7 +250,7 @@ function ChoiceQ({ p, ch, q, k, ex, onJudged }) {
       )}
       {multi && !done && tries > 0 && <p className="mt-2 text-center text-sm font-bold text-rose-600">❌ 組み合わせが違います。もう一度選び直せます</p>}
       {!done && (
-        <button type="button" onClick={peek} data-peek className="mt-3 min-h-12 w-full rounded-xl border border-slate-300 bg-slate-100 px-3 py-2 text-sm font-bold text-slate-700 active:bg-slate-200">わからないので答えを見る<span className="block text-[11px] font-medium text-slate-500">（誤答には記録しません）</span></button>
+        <button type="button" onClick={peek} data-peek className="mt-3 min-h-12 w-full rounded-xl border border-slate-300 bg-slate-100 px-3 py-2 text-sm font-bold text-slate-700 active:bg-slate-200">わからないので答えを見る<span className="block text-[11px] font-medium text-slate-500">（誤答として記録します）</span></button>
       )}
       {done && (
         <div className="animate-fade-in mt-2 space-y-1.5">
@@ -389,7 +389,7 @@ function ProblemB({ p, ch, mode, filter, saved, onSave, onPrev, onNext, onEnd, b
   };
   // 語群のない空欄：間違えたとき用の「✗違った」（押したときだけ誤答として記録する）
   const judgeNg = (b) => { prog.answer(key(b.id), false); patch((s) => ({ solved: { ...s.solved, [b.id]: 'ng' } })); };
-  const peek = (b) => finish(b, 'peek');
+  const peek = (b) => { prog.answer(key(b.id), false); tried.current.add(b.id); finish(b, 'peek'); }; // 答えを見たら誤答として記録し要復習へ
   // OKにしたあと、次の未解答の空欄へ（語群のある空欄は語群を開き、語群のない空欄はそこまでスクロール）
   const goNextBlank = (id, solved) => {
     const i = blanks.findIndex((b) => b.id === id);
@@ -526,7 +526,7 @@ function ProblemB({ p, ch, mode, filter, saved, onSave, onPrev, onNext, onEnd, b
               : <button key={`${c}:${ci}`} type="button" onClick={() => choose(ab, c)} className="min-h-11 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2.5 text-sm font-bold text-indigo-900 transition-all active:scale-95 active:bg-indigo-100">{c}</button>
             ))}
           </div>
-          <button type="button" onClick={() => peek(ab)} data-peek className="mt-3 min-h-12 w-full rounded-xl border border-slate-300 bg-slate-100 px-3 py-2 text-sm font-bold text-slate-700 active:bg-slate-200">わからないので答えを見る<span className="block text-[11px] font-medium text-slate-500">（誤答には記録しません）</span></button>
+          <button type="button" onClick={() => peek(ab)} data-peek className="mt-3 min-h-12 w-full rounded-xl border border-slate-300 bg-slate-100 px-3 py-2 text-sm font-bold text-slate-700 active:bg-slate-200">わからないので答えを見る<span className="block text-[11px] font-medium text-slate-500">（誤答として記録します）</span></button>
         </BottomPanel>
       )}
     </RichCtx.Provider>
