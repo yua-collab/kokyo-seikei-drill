@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Scale, Search } from 'lucide-react';
 import { useProgress } from '../lib/store.jsx';
 import { useNav } from '../lib/nav.js';
@@ -23,7 +23,7 @@ const maskAnswer = (text, answer) => {
 };
 
 // 1問の状態 st：{ bad: まちがえて選んだ語, solved }。親が持つので、セットを切り替えても残る
-function Prompt({ t, p, st, onPick }) {
+function Prompt({ t, p, st, hint, onPick }) {
   const prog = useProgress();
   const k = p.key;
   const [shake, setShake] = useState(null);
@@ -57,7 +57,7 @@ function Prompt({ t, p, st, onPick }) {
       {tries > 0 && !solved && (
         <div className="animate-fade-in mt-2 space-y-2">
           <p className="text-sm font-bold text-rose-600"><IcNg /> 違います。もう一度選べます</p>
-          {p.why && <div className="rounded-xl border border-amber-200/80 bg-amber-50/70 p-2.5 text-sm leading-relaxed text-slate-800" data-trap-why-wrong><span className="mr-1 font-bold">対比の要点（答えは伏せています）：</span><Prose text={maskAnswer(p.why, p.answer)} /></div>}
+          {hint && p.why && <div className="rounded-xl border border-amber-200/80 bg-amber-50/70 p-2.5 text-sm leading-relaxed text-slate-800" data-trap-why-wrong><span className="mr-1 font-bold">対比の要点（答えは伏せています）：</span><Prose text={maskAnswer(p.why, p.answer)} /></div>}
         </div>
       )}
     </div>
@@ -93,14 +93,15 @@ function Board({ t, stOf, shownKey, onShow }) {
   );
 }
 
-// 箱に入れた1問の全文と解説（同時に出すのは1問だけ）
-function Detail({ p }) {
+// 解いた1問の全文と解説（同時に出すのは1問だけ）
+function Detail({ p, correct = false }) {
+  const gap = correct ? '' : 'mb-3';
   const prog = useProgress();
   const pinned = prog.mark[p.key] === 'pin';
   return (
-    <div className="animate-fade-in mb-3 rounded-2xl border border-indigo-200 bg-white p-3" data-trap-detail={p.idx}>
+    <div className={`animate-fade-in ${gap} rounded-2xl border border-indigo-200 bg-white p-3`} data-trap-detail={p.idx}>
       <div className="flex items-start justify-between gap-2">
-        <p className="text-sm font-bold leading-relaxed text-slate-800"><span className="mr-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-xs">{p.answer}</span><Prose text={p.q} /></p>
+        <p className="text-sm font-bold leading-relaxed text-slate-800">{correct && <span className="mr-1 text-emerald-700"><IcOk /> 正解</span>}<span className="mr-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-xs">{p.answer}</span><Prose text={p.q} /></p>
         <PinBtn small on={pinned} onClick={() => prog.pin(p.key, !pinned)} />
       </div>
       {p.why && <ExplainBox items={[{ text: p.why }]} />}
@@ -165,22 +166,35 @@ export default function Trap({ setId, onPick, tf, setTf, origin, onBack, focus =
   const [search, setSearch] = useState(''); // セット選択の検索（用語・設問の文）
   const [answers, setAnswers] = useState({}); // 設問の答え方は、セットを切り替えても残す（この画面を開いている間）
   const [listOpen, setListOpen] = useState(false); // セット一覧はふだん畳んでおく
-  const [picked, setPicked] = useState(null); // 解説を出している設問のキー
+  const [picked, setPicked] = useState(null); // 解説を出す設問 { key, at: 'list'＝答えた位置 / 'board'＝箱の下 }
+  const [hintKey, setHintKey] = useState(null); // 「対比の要点」は、最後にまちがえた1問にだけ出す
+  // 箱が伸びたり前の解説が閉じたりしても、いま答えた設問が画面上で動かないようにする
+  const anchor = useRef(null);
+  useLayoutEffect(() => {
+    const a = anchor.current;
+    anchor.current = null;
+    if (a?.el.isConnected) window.scrollBy(0, a.el.getBoundingClientRect().top - a.top);
+  });
   if (!t) return <p className="py-16 text-center text-slate-500">ひっかけ対比のデータがありません。</p>;
   const stOf = (p) => answers[p.key] ?? { bad: [], solved: false };
   const pickAnswer = (p, it, ok) => {
+    const el = document.querySelector(`[data-trap-slot="${p.key}"]`);
+    if (el) anchor.current = { el, top: el.getBoundingClientRect().top };
     setListOpen(false); // 解き始めたら一覧は隠す
-    if (ok) setPicked(p.key);
+    if (ok) setPicked({ key: p.key, at: 'list' });
+    else setHintKey(p.key);
     setAnswers((m) => { const s = m[p.key] ?? { bad: [], solved: false }; return { ...m, [p.key]: ok ? { ...s, solved: true } : { ...s, bad: [...s.bad, it] } }; });
   };
   const retrySet = () => { setAnswers((m) => { const n = { ...m }; for (const p of t.prompts) delete n[p.key]; return n; }); setPicked(null); window.scrollTo?.({ top: 0, behavior: 'auto' }); };
   const idx = views.indexOf(t);
   const openSet = (id) => { onPick(id); setListOpen(false); setSearch(''); window.scrollTo?.({ top: 0, behavior: 'auto' }); };
   const rest = t.prompts.filter((p) => !stOf(p).solved);
-  const current = rest.find((p) => p.q === focus) ?? rest[0]; // 要復習の一覧から開いたときは、その設問を先に出す
   const solvedList = t.prompts.filter((p) => stOf(p).solved);
-  const shown = solvedList.find((p) => p.key === picked) ?? solvedList.at(-1);
-  const allSolved = !current;
+  const inList = picked?.at === 'list' && solvedList.some((p) => p.key === picked.key) ? picked.key : null;
+  const shown = inList ? null : solvedList.find((p) => p.key === picked?.key) ?? solvedList.at(-1);
+  const allSolved = !rest.length;
+  // 要復習の一覧から開いたときは、その設問を先頭に出す
+  const ordered = [...t.prompts].sort((a, b) => (b.q === focus) - (a.q === focus));
   const isLast = idx === views.length - 1;
 
   const sk = normKana(search);
@@ -285,15 +299,20 @@ export default function Trap({ setId, onPick, tf, setTf, origin, onBack, focus =
           </span>
         ))}
       </p>
-      <p className="mb-2 px-0.5 text-xs text-slate-500">問いを読んで、当てはまる分類をタップ。解いた問いは箱に入ります。</p>
-      <Board t={t} stOf={stOf} shownKey={shown?.key} onShow={setPicked} />
+      <p className="mb-2 px-0.5 text-xs text-slate-500">どの問いからでも、当てはまる分類をタップ。解いた問いは箱に入ります。</p>
+      <Board t={t} stOf={stOf} shownKey={inList ?? shown?.key} onShow={(key) => setPicked({ key, at: 'board' })} />
       {shown && <Detail p={shown} />}
-      {current && (
-        <>
-          <p className="mb-1.5 px-0.5 text-xs font-bold text-slate-500" data-trap-rest>次の問い（残り{rest.length}問）</p>
-          <Prompt key={current.key} t={t} p={current} st={answers[current.key]} onPick={(it, ok) => pickAnswer(current, it, ok)} />
-        </>
-      )}
+      {!allSolved && <p className="mb-1.5 px-0.5 text-xs font-bold text-slate-500" data-trap-rest>残り{rest.length}問</p>}
+      <div className="space-y-2">
+        {ordered.map((p) => {
+          if (stOf(p).solved && p.key !== inList) return null;
+          return (
+            <div key={p.key} data-trap-slot={p.key}>
+              {p.key === inList ? <Detail p={p} correct /> : <Prompt t={t} p={p} st={answers[p.key]} hint={p.key === hintKey} onPick={(it, ok) => pickAnswer(p, it, ok)} />}
+            </div>
+          );
+        })}
+      </div>
       {allSolved && <Summary t={t} stOf={stOf} onRetry={retrySet}
         onNext={() => (isLast ? (setListOpen(true), window.scrollTo?.({ top: 0, behavior: 'auto' })) : openSet(views[idx + 1].id))}
         nextLabel={isLast ? 'セット一覧へ' : '次のセット'} />}
