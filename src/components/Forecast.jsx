@@ -516,34 +516,70 @@ function SortPrompt({ c, p, i, ps, onPick }) {
   const [shake, setShake] = useState(null);
   const k = `${c.id}#${i}`;
   const pinned = prog.mark[k] === 'pin';
-  const solved = !!ps?.solved;
   const tries = ps?.tries ?? 0;
   return (
-    <div className="border-b border-slate-200 pb-5 last:border-b-0" data-forecast-prompt={i}>
+    <div className="animate-fade-in rounded-2xl border border-slate-200 bg-white p-3" data-forecast-prompt={i}>
       <div className="mb-3 flex items-start justify-between gap-2">
-        <p className="text-base font-bold leading-relaxed text-slate-800">
-          <span className={`mr-1 inline-flex items-center gap-0.5 ${!solved ? 'text-amber-700' : tries ? 'text-rose-600' : 'text-emerald-600'}`}>
-            Q{i + 1}{solved && (tries ? <><NgMark /><span className="sr-only">最初の答えは不正解</span></> : <><OkMark /><span className="sr-only">正解</span></>)}
-          </span>
-          <Prose text={p.q} />
-        </p>
+        <p className="text-base font-bold leading-relaxed text-slate-800"><Prose text={p.q} /></p>
         <PinBtn small on={pinned} onClick={() => prog.pin(k, !pinned)} />
       </div>
       <div className="flex flex-wrap gap-2">
-        {c.cols.map((col, j) => {
+        {c.cols.map((col, j) => (
           // まちがえた選択肢に色や取り消し線は残さない（次の選び直しのヒントにしない）
-          let cls = `${TONE[j % 3].chip} active:scale-95`;
-          if (solved && col === p.ans) cls = 'border-emerald-500 bg-emerald-600 text-white';
-          else if (solved) cls = 'border-slate-200 bg-slate-50 text-slate-500';
-          return (
-            <button key={col} type="button" data-forecast-col={col} disabled={solved}
-              onClick={() => { if (col !== p.ans) { setShake(col); setTimeout(() => setShake(null), 400); } onPick(col); }}
-              className={`min-h-12 rounded-xl border px-4 py-2 text-sm font-bold transition-all ${cls} ${shake === col ? 'animate-shake' : ''}`}>{col}</button>
-          );
-        })}
+          <button key={col} type="button" data-forecast-col={col}
+            onClick={() => { if (col !== p.ans) { setShake(col); setTimeout(() => setShake(null), 400); } onPick(col); }}
+            className={`min-h-12 rounded-xl border px-4 py-2 text-sm font-bold transition-all active:scale-95 ${TONE[j % 3].chip} ${shake === col ? 'animate-shake' : ''}`}>{col}</button>
+        ))}
       </div>
-      {tries > 0 && !solved && <p className="animate-fade-in mt-2 flex items-center gap-1 text-sm font-bold text-rose-600"><NgMark className="h-4 w-4" />違います。もう一度選べます</p>}
-      {solved && p.why && <ExplainBox items={[{ text: p.why }]} />}
+      {tries > 0 && <p className="animate-fade-in mt-2 flex items-center gap-1 text-sm font-bold text-rose-600"><NgMark className="h-4 w-4" />違います。もう一度選べます</p>}
+    </div>
+  );
+}
+
+// 分類の箱。解いた設問が、文のままその分類の箱に入る。文をタップすると、下に全文と解説を出す
+function SortBoard({ c, pm, shown, onShow }) {
+  return (
+    <div className="mb-3 grid grid-cols-2 gap-2" data-forecast-board>
+      {c.cols.map((col, j) => (
+        <div key={col} className={`min-w-0 rounded-2xl border p-1.5 ${TONE[j % 3].col} ${c.cols.length === 3 && j === 2 ? 'col-span-2' : ''}`} data-forecast-box={col}>
+          <div className={`break-words rounded-lg px-1.5 py-1.5 text-center text-sm font-extrabold leading-snug ${TONE[j % 3].head}`}>{col}</div>
+          <ul className="mt-1.5 min-h-6 space-y-1.5">
+            {c.prompts.map((p, i) => {
+              if (p.ans !== col || !pm[i]?.solved) return null;
+              const missed = pm[i].tries > 0;
+              return (
+                <li key={i} className="animate-fade-in">
+                  <button type="button" data-forecast-placed={i} aria-pressed={i === shown} onClick={() => onShow(i)}
+                    className={`block w-full rounded-lg border bg-white p-1.5 text-left text-xs font-medium leading-snug text-slate-800 ${i === shown ? 'border-indigo-500 ring-2 ring-indigo-200' : missed ? 'border-rose-300' : 'border-slate-200'}`}>
+                    <span className="line-clamp-5 break-words">
+                      {missed
+                        ? <span className="mr-0.5 inline-block align-[-2px] text-rose-600"><NgMark className="h-3.5 w-3.5" /><span className="sr-only">最初の答えは不正解</span></span>
+                        : <span className="mr-0.5 inline-block align-[-2px] text-emerald-600"><OkMark className="h-3 w-3" /><span className="sr-only">正解</span></span>}
+                      {p.q}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// 箱に入れた1問の全文と解説（同時に出すのは1問だけ）
+function SortDetail({ c, p, i }) {
+  const prog = useProgress();
+  const k = `${c.id}#${i}`;
+  const pinned = prog.mark[k] === 'pin';
+  return (
+    <div className="animate-fade-in mb-3 rounded-2xl border border-indigo-200 bg-white p-3" data-forecast-detail={i}>
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-sm font-bold leading-relaxed text-slate-800"><span className="mr-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-xs">{p.ans}</span><Prose text={p.q} /></p>
+        <PinBtn small on={pinned} onClick={() => prog.pin(k, !pinned)} />
+      </div>
+      {p.why && <ExplainBox items={[{ text: p.why }]} />}
     </div>
   );
 }
@@ -552,6 +588,7 @@ function SortCase({ c, theme, nav }) {
   const prog = useProgress();
   const [st, update] = useCaseState(c, prog, nav.changed);
   const pm = st?.p ?? {};
+  const [picked, setPicked] = useState(null); // 解説を出している設問の番号
   const pick = (i, col) => {
     const cur = pm[i];
     if (cur?.solved) return;
@@ -559,13 +596,18 @@ function SortCase({ c, theme, nav }) {
     const k = `${c.id}#${i}`;
     if (col === c.prompts[i].ans) {
       if (tries === 0) prog.answer(k, true); // 最初の答えが正解のときだけ習得（✓OK）
+      setPicked(i);
       update((s) => ({ p: { ...(s?.p ?? {}), [i]: { tries, solved: true } } }));
     } else {
       if (tries === 0) prog.answer(k, false);
       update((s) => ({ p: { ...(s?.p ?? {}), [i]: { tries: tries + 1, solved: false } } }));
     }
   };
-  const allDone = c.prompts.every((_, i) => pm[i]?.solved);
+  const idx = c.prompts.map((_, i) => i);
+  const rest = idx.filter((i) => !pm[i]?.solved);
+  const current = rest[0];
+  const shown = picked != null && pm[picked]?.solved ? picked : idx.filter((i) => pm[i]?.solved).at(-1);
+  const allDone = !rest.length;
   // 正誤はこの画面で最初に選んだ答えで出す（ピン留めの有無では変えない）
   const missed = c.prompts.map((_, i) => i).filter((i) => pm[i]?.tries > 0);
   return (
@@ -573,28 +615,19 @@ function SortCase({ c, theme, nav }) {
       <CaseHead c={c} theme={theme} />
       <h3 className="mb-1 text-sm font-extrabold text-slate-500">{c.title}</h3>
       <p className="mb-3 px-0.5 text-sm text-slate-700"><Prose text={c.lead} /></p>
-      {/* 仕分けボードは分類名と設問番号だけ（設問文と解説は下の設問に1回だけ出す） */}
-      {Object.values(pm).some((x) => x.solved) && (
-        <div className="mb-4 grid grid-cols-2 gap-2" data-forecast-board>
-          {c.cols.map((col, j) => {
-            const got = c.prompts.map((p, i) => ({ p, i })).filter(({ p, i }) => p.ans === col && pm[i]?.solved);
-            return (
-              <div key={col} className={`rounded-2xl border p-2 ${TONE[j % 3].col} ${c.cols.length === 3 && j === 2 ? 'col-span-2' : ''}`}>
-                <div className={`rounded-lg px-1.5 py-1.5 text-center text-sm font-extrabold ${TONE[j % 3].head}`}>{col}</div>
-                <p className="mt-1.5 min-h-5 text-center text-xs font-bold text-slate-700">{got.map(({ i }) => `Q${i + 1}`).join('・')}</p>
-              </div>
-            );
-          })}
-        </div>
+      <SortBoard c={c} pm={pm} shown={shown} onShow={setPicked} />
+      {shown != null && <SortDetail c={c} p={c.prompts[shown]} i={shown} />}
+      {!allDone && (
+        <>
+          <p className="mb-1.5 px-0.5 text-xs font-bold text-slate-500" data-forecast-rest>次の問い（残り{rest.length}問）</p>
+          <SortPrompt key={current} c={c} p={c.prompts[current]} i={current} ps={pm[current]} onPick={(col) => pick(current, col)} />
+        </>
       )}
-      <div className="space-y-5">
-        {c.prompts.map((p, i) => <SortPrompt key={i} c={c} p={p} i={i} ps={pm[i]} onPick={(col) => pick(i, col)} />)}
-      </div>
       {allDone && (<>
         <ResultBanner ok={!missed.length} />
         {missed.length > 0 && <p data-forecast-sort-pending className="mt-2 text-center text-xs font-bold text-amber-800">まちがえたあとの選び直しは、習得済みに数えません。</p>}
         {c.sourceNote && <p className="mt-2 text-[11px] text-slate-500">{c.sourceNote}</p>}
-        <CaseAfter c={c} nav={nav} missed={missed.map((i) => `${c.id}#${i}`)} onRetry={() => update(null)} />
+        <CaseAfter c={c} nav={nav} missed={missed.map((i) => `${c.id}#${i}`)} onRetry={() => { setPicked(null); update(null); }} />
       </>)}
     </div>
   );
