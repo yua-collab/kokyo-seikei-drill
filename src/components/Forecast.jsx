@@ -574,15 +574,15 @@ function SortBoard({ c, cols, order, pm, shown, onShow }) {
 }
 
 // 箱に入れた1問の全文と解説（同時に出すのは1問だけ）
-function SortDetail({ c, p, i, hidden }) {
+function SortDetail({ c, p, i, hidden, correct = false }) {
   const why = safeWhy(p.why, p.ans, hidden);
   const prog = useProgress();
   const k = `${c.id}#${i}`;
   const pinned = prog.mark[k] === 'pin';
   return (
-    <div className="animate-fade-in mb-3 rounded-2xl border border-indigo-200 bg-white p-3" data-forecast-detail={i}>
+    <div className={`animate-fade-in ${correct ? '' : 'mb-3'} rounded-2xl border border-indigo-200 bg-white p-3`} data-forecast-detail={i}>
       <div className="flex items-start justify-between gap-2">
-        <p className="text-sm font-bold leading-relaxed text-slate-800"><span className="mr-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-xs">{p.ans}</span><Prose text={p.q} /></p>
+        <p className="text-sm font-bold leading-relaxed text-slate-800">{correct && <span className="mr-1 inline-flex items-center gap-0.5 align-[-2px] text-emerald-700"><OkMark className="h-3.5 w-3.5" />正解</span>}<span className="mr-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-xs">{p.ans}</span><Prose text={p.q} /></p>
         <PinBtn small on={pinned} onClick={() => prog.pin(k, !pinned)} />
       </div>
       {why.text && <ExplainBox items={[{ text: why.text }]} />}
@@ -604,16 +604,25 @@ function SortCase({ c, theme, nav }) {
   const prog = useProgress();
   const [st, update] = useCaseState(c, prog, nav.changed);
   const pm = st?.p ?? {};
-  const [picked, setPicked] = useState(null); // 解説を出している設問の番号
+  const [picked, setPicked] = useState(null); // 解説を出す設問 { i, at: 'list'＝答えた位置 / 'board'＝箱の下 }
   const [{ cols, order }, setLayout] = useState(() => (st && CASE_LAYOUT.get(c.id)) || sortLayout(c));
+  // 箱が伸びたり前の解説が閉じたりしても、いま答えた設問が画面上で動かないようにする（ひっかけ対比と同じ）
+  const anchor = useRef(null);
+  useLayoutEffect(() => {
+    const a = anchor.current;
+    anchor.current = null;
+    if (a?.el.isConnected) window.scrollBy(0, a.el.getBoundingClientRect().top - a.top);
+  });
   const pick = (i, col) => {
     const cur = pm[i];
     if (cur?.solved) return;
     const tries = cur?.tries ?? 0;
     const k = `${c.id}#${i}`;
+    const el = document.querySelector(`[data-forecast-slot="${i}"]`);
+    if (el) anchor.current = { el, top: el.getBoundingClientRect().top };
     if (col === c.prompts[i].ans) {
       if (tries === 0) prog.answer(k, true); // 最初の答えが正解のときだけ習得（✓OK）
-      setPicked(i);
+      setPicked({ i, at: 'list' });
       update((s) => ({ p: { ...(s?.p ?? {}), [i]: { tries, solved: true } } }));
     } else {
       if (tries === 0) prog.answer(k, false);
@@ -621,8 +630,10 @@ function SortCase({ c, theme, nav }) {
     }
   };
   const rest = order.filter((i) => !pm[i]?.solved);
-  const current = rest[0];
-  const shown = picked != null && pm[picked]?.solved ? picked : order.filter((i) => pm[i]?.solved).at(-1);
+  // inList＝答えた位置に解説を出す設問。無いときは、箱の下に1問（shown）を出す
+  const inList = picked?.at === 'list' && pm[picked.i]?.solved ? picked.i : null;
+  const shown = inList != null ? null : picked != null && pm[picked.i]?.solved ? picked.i : order.filter((i) => pm[i]?.solved).at(-1);
+  const hidden = unsolvedCols(c, pm);
   const allDone = !rest.length;
   // 正誤はこの画面で最初に選んだ答えで出す（ピン留めの有無では変えない）
   const missed = c.prompts.map((_, i) => i).filter((i) => pm[i]?.tries > 0);
@@ -631,14 +642,22 @@ function SortCase({ c, theme, nav }) {
       <CaseHead c={c} theme={theme} />
       <h3 className="mb-1 text-sm font-extrabold text-slate-500">{c.title}</h3>
       <p className="mb-3 px-0.5 text-sm text-slate-700"><Prose text={c.lead} /></p>
-      <SortBoard c={c} cols={cols} order={order} pm={pm} shown={shown} onShow={setPicked} />
-      {shown != null && <SortDetail c={c} p={c.prompts[shown]} i={shown} hidden={unsolvedCols(c, pm)} />}
-      {!allDone && (
-        <>
-          <p className="mb-1.5 px-0.5 text-xs font-bold text-slate-500" data-forecast-rest>次の問い（残り{rest.length}問）</p>
-          <SortPrompt key={current} c={c} cols={cols} p={c.prompts[current]} i={current} ps={pm[current]} onPick={(col) => pick(current, col)} />
-        </>
-      )}
+      <p className="mb-1.5 px-0.5 text-xs text-slate-500">どの問いからでも、当てはまる分類をタップ。解いた問いは箱に入ります。</p>
+      <SortBoard c={c} cols={cols} order={order} pm={pm} shown={inList ?? shown} onShow={(i) => setPicked({ i, at: 'board' })} />
+      {shown != null && <SortDetail c={c} p={c.prompts[shown]} i={shown} hidden={hidden} />}
+      {!allDone && <p className="mb-1.5 px-0.5 text-xs font-bold text-slate-500" data-forecast-rest>残り{rest.length}問</p>}
+      <div className="space-y-2">
+        {order.map((i) => {
+          if (pm[i]?.solved && i !== inList) return null;
+          return (
+            <div key={i} data-forecast-slot={i}>
+              {i === inList
+                ? <SortDetail c={c} p={c.prompts[i]} i={i} hidden={hidden} correct />
+                : <SortPrompt c={c} cols={cols} p={c.prompts[i]} i={i} ps={pm[i]} onPick={(col) => pick(i, col)} />}
+            </div>
+          );
+        })}
+      </div>
       {allDone && (<>
         <ResultBanner ok={!missed.length} />
         {missed.length > 0 && <p data-forecast-sort-pending className="mt-2 text-center text-xs font-bold text-amber-800">まちがえたあとの選び直しは、習得済みに数えません。</p>}
