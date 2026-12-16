@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Scale, Search } from 'lucide-react';
 import { useProgress } from '../lib/store.jsx';
 import { safeWhy, firstSentence, LATER } from '../lib/leak.js';
 import { useNav } from '../lib/nav.js';
+import { mixedLayout } from '../lib/util.js';
 import { INDEX, normKana, chapters, chapterName, chapterShort, cLabel, refTitle, subjectOf, trapViews } from '../lib/data.js';
 import { AfterRow, ExplainBox, PinBtn, Prose } from './ui.jsx';
 import { IcFlame, IcNg, IcOk } from './icons.jsx';
@@ -167,7 +168,11 @@ export default function Trap({ setId, onPick, tf, setTf, origin, onBack, focus =
   // 知識シートなどから、いまの絞り込みに入っていないセットへ飛んできたら、絞り込みを「全部」に戻す
   const outOfFilter = !themed && !target && !!trapViews({ merge: false }).find((v) => v.id === setId);
   useEffect(() => { if (outOfFilter) setTf({ subject: '全部', chapter: 'all' }); }, [outOfFilter]);
-  const t = target ?? views[0];
+  const view = target ?? views[0];
+  // 表示順はセットを開いた時点で固定する（解答中は変えない）。開き直し・解き直しで引き直す
+  const [round, setRound] = useState(0);
+  const layoutKey = view ? `${view.id}|${view.prompts.map((p) => p.key).join()}|${focus ?? ''}|${round}` : '';
+  const t = useMemo(() => view && { ...view, ...mixedLayout(view.items, view.prompts, (p) => p.answer, (p) => p.q === focus) }, [layoutKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const [search, setSearch] = useState(''); // セット選択の検索（用語・設問の文）
   const [answers, setAnswers] = useState({}); // 設問の答え方は、セットを切り替えても残す（この画面を開いている間）
   const [listOpen, setListOpen] = useState(false); // セット一覧はふだん畳んでおく
@@ -190,8 +195,8 @@ export default function Trap({ setId, onPick, tf, setTf, origin, onBack, focus =
     else setHintKey(p.key);
     setAnswers((m) => { const s = m[p.key] ?? { bad: [], solved: false }; return { ...m, [p.key]: ok ? { ...s, solved: true } : { ...s, bad: [...s.bad, it] } }; });
   };
-  const retrySet = () => { setAnswers((m) => { const n = { ...m }; for (const p of t.prompts) delete n[p.key]; return n; }); setPicked(null); window.scrollTo?.({ top: 0, behavior: 'auto' }); };
-  const idx = views.indexOf(t);
+  const retrySet = () => { setAnswers((m) => { const n = { ...m }; for (const p of t.prompts) delete n[p.key]; return n; }); setPicked(null); setRound((r) => r + 1); window.scrollTo?.({ top: 0, behavior: 'auto' }); };
+  const idx = views.indexOf(view);
   const openSet = (id) => { onPick(id); setListOpen(false); setSearch(''); window.scrollTo?.({ top: 0, behavior: 'auto' }); };
   const rest = t.prompts.filter((p) => !stOf(p).solved);
   const solvedList = t.prompts.filter((p) => stOf(p).solved);
@@ -199,8 +204,6 @@ export default function Trap({ setId, onPick, tf, setTf, origin, onBack, focus =
   const shown = inList ? null : solvedList.find((p) => p.key === picked?.key) ?? solvedList.at(-1);
   const allSolved = !rest.length;
   const hidden = [...new Set(rest.map((p) => p.answer))]; // まだ解いていない問いの答え
-  // 要復習の一覧から開いたときは、その設問を先頭に出す
-  const ordered = [...t.prompts].sort((a, b) => (b.q === focus) - (a.q === focus));
   const isLast = idx === views.length - 1;
 
   const sk = normKana(search);
@@ -310,7 +313,7 @@ export default function Trap({ setId, onPick, tf, setTf, origin, onBack, focus =
       {shown && <Detail p={shown} hidden={hidden} />}
       {!allSolved && <p className="mb-1.5 px-0.5 text-xs font-bold text-slate-500" data-trap-rest>残り{rest.length}問</p>}
       <div className="space-y-2">
-        {ordered.map((p) => {
+        {t.prompts.map((p) => {
           if (stOf(p).solved && p.key !== inList) return null;
           return (
             <div key={p.key} data-trap-slot={p.key}>

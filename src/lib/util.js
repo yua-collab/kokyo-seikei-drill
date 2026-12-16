@@ -110,3 +110,19 @@ export function parseFlow(flow) {
   parts.forEach((x, i) => { if (i % 2 === 0) { if (x.trim()) steps.push(x.trim()); } else joints.push(x); });
   return steps.length > 1 ? { steps, joints } : { steps, joints: [] };
 }
+
+// 仕分け・対比の表示順。分類と設問の両方を並べ替える（表示順だけで、記録のキーは変わらない）。
+//   左から右に順に選ぶだけで全問正解になる並びは引き直す。
+//   2分類×2問は並びが「そのまま／逆」の2通りしかなく、片方を禁じると答えが決まるので、そのまま引く
+//   first＝先頭に固定する設問（要復習から開いたとき）
+export function mixedLayout(items, prompts, ansOf, first) {
+  const head = first ? prompts.filter(first) : [];
+  const tail = prompts.filter((p) => !head.includes(p));
+  const redraw = items.length > 2 || prompts.length > 2;
+  let out;
+  let n = 0;
+  do {
+    out = { items: shuffled(items), prompts: [...head, ...shuffled(tail)] };
+  } while (redraw && ++n < 50 && out.prompts.every((p, i) => ansOf(p) === out.items[i % out.items.length]));
+  return out;
+}
