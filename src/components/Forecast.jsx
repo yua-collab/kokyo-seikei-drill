@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { safeWhy, firstSentence, LATER } from '../lib/leak.js';
+import { boxSubject } from '../lib/subject.js';
 import { Check, ChevronLeft, ChevronRight, Circle, Dices, Lightbulb, Link2, Scale, Table2, X, Zap } from 'lucide-react';
 import { useProgress } from '../lib/store.jsx';
 import { useNav } from '../lib/nav.js';
@@ -550,6 +551,9 @@ function SortBoard({ c, cols, order, pm, onShow }) {
               const p = c.prompts[i];
               if (p.ans !== col || !pm[i]?.solved) return null;
               const missed = pm[i].tries > 0;
+              const hidden = unsolvedCols(c, pm);
+              const point = firstSentence(safeWhy(p.why, p.ans, hidden).text);
+              const subject = boxSubject(p.q, point, p.ans, hidden);
               return (
                 <li key={i} className="animate-fade-in">
                   <button type="button" data-forecast-placed={i} onClick={() => onShow(i)}
@@ -559,7 +563,8 @@ function SortBoard({ c, cols, order, pm, onShow }) {
                         ? <span className="mr-0.5 inline-block align-[-2px] text-rose-600"><NgMark className="h-3.5 w-3.5" /><span className="sr-only">最初の答えは不正解</span></span>
                         : <span className="mr-0.5 inline-block align-[-2px] text-emerald-600"><OkMark className="h-3 w-3" /><span className="sr-only">正解</span></span>}
                       <span className="mr-1 font-extrabold text-indigo-600">問{order.indexOf(i) + 1}</span>
-                      <Prose text={firstSentence(safeWhy(p.why, p.ans, unsolvedCols(c, pm)).text) || LATER} />
+                      {subject && <span className="font-bold" data-box-subject><Prose text={subject} />：</span>}
+                      <Prose text={point || LATER} />
                     </span>
                   </button>
                 </li>

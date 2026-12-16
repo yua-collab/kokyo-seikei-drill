@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import { ChevronLeft, ChevronRight, Scale, Search } from 'lucide-react';
 import { useProgress } from '../lib/store.jsx';
 import { safeWhy, firstSentence, LATER } from '../lib/leak.js';
+import { boxSubject } from '../lib/subject.js';
 import { useNav } from '../lib/nav.js';
 import { mixedLayout } from '../lib/util.js';
 import { INDEX, normKana, chapters, chapterName, chapterShort, cLabel, refTitle, subjectOf, trapViews } from '../lib/data.js';
@@ -78,6 +79,8 @@ function Board({ t, stOf, hidden, onShow }) {
           <ul className="mt-1.5 min-h-6 space-y-1.5">
             {t.prompts.filter((p) => p.answer === it && stOf(p).solved).map((p) => {
               const missed = stOf(p).bad.length > 0;
+              const point = firstSentence(safeWhy(p.why, p.answer, hidden).text);
+              const subject = boxSubject(p.q, point, p.answer, hidden, true);
               return (
                 <li key={p.key} className="animate-fade-in">
                   <button type="button" data-trap-placed={p.idx} onClick={() => onShow(p.key)}
@@ -85,7 +88,8 @@ function Board({ t, stOf, hidden, onShow }) {
                     <span className="break-words">
                       <span className="mr-1 font-extrabold text-indigo-600">問{t.prompts.indexOf(p) + 1}</span>
                       {missed && <span className="mr-0.5 text-rose-600"><IcNg /><span className="sr-only">最初の答えは不正解</span></span>}
-                      <Prose text={firstSentence(safeWhy(p.why, p.answer, hidden).text) || LATER} />
+                      {subject && <span className="font-bold" data-box-subject><Prose text={subject} />：</span>}
+                      <Prose text={point || LATER} />
                     </span>
                   </button>
                 </li>
