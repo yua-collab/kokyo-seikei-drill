@@ -306,6 +306,10 @@ function buildForecast(chapters, checkOnly) {
     if (!groupIds.has(th.group)) err(at, `group "${th.group}" が groups にありません`);
     for (const k of ['title', 'newsHook']) if (typeof th[k] !== 'string' || !th[k]) err(at, `${k} がありません`);
     if (!Array.isArray(th.checkPoints) || th.checkPoints.length < 2 || th.checkPoints.length > 4) warn(at, 'checkPoints は2〜4項目にしてください');
+    for (const [i, p] of (Array.isArray(th.checkPoints) ? th.checkPoints : []).entries()) {
+      const okShape = typeof p === 'string' ? !!p : isObj(p) && typeof p.point === 'string' && !!p.point && (p.hint === undefined || typeof p.hint === 'string');
+      if (!okShape) err(at, `checkPoints[${i}] は文字列か { point, hint } にしてください`);
+    }
     for (const v of th.videos ?? []) {
       if (!(v.ref in src.videos)) err(at, `videos.ref "${v.ref}" が動画マスターにありません`);
       if (!Number.isFinite(v.startSec)) err(at, `videos "${v.ref}" の startSec が数値ではありません`);

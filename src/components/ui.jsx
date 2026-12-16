@@ -1,6 +1,7 @@
 import { Fragment, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, FileText, Lightbulb, Pin, Shuffle, StickyNote, Undo2 } from 'lucide-react';
+import { AlertTriangle, ChevronRight, FileText, Lightbulb, Pin, RotateCcw, Shuffle, StickyNote, Undo2 } from 'lucide-react';
 import { useNav } from '../lib/nav.js';
+import { useProgress } from '../lib/store.jsx';
 import { sentencesOf } from '../lib/segments.js';
 import { UnderlineQuotes } from './Quote.jsx';
 
@@ -262,6 +263,22 @@ export function ExplainBox({ items, footer }) {
         </div>
       ))}
       {footer}
+    </div>
+  );
+}
+
+// ---- 複数の記録キーをまとめて持つ問題（ひっかけ対比のセット・時事の仕分け・時事の1問）の、答え合わせ後のボタン ----
+// STAGE C と同じ並び：「要復習にする」「次の◯◯」→「解き直す」
+//   要復習にする … まちがえた設問（無ければ全設問）をピン留め。もう一度押すと、この問題のピンを全部外す
+export function AfterRow({ keys, missed = [], onNext, nextLabel, nextDisabled = false, nextProps, onRetry, retryProps }) {
+  const prog = useProgress();
+  const pinned = keys.some((k) => prog.mark[k] === 'pin');
+  return (
+    <div className="animate-fade-in mt-4 grid grid-cols-2 gap-3">
+      <button type="button" data-after-pin aria-pressed={pinned} onClick={() => prog.pin(pinned ? keys : missed.length ? missed : keys, !pinned)}
+        className={`flex min-h-12 items-center justify-center gap-1.5 rounded-2xl border text-sm font-bold active:scale-95 ${pinned ? 'border-amber-300 bg-amber-100 text-amber-900' : 'border-amber-200 bg-amber-50 text-amber-700'}`}><Pin className="h-4 w-4" aria-hidden />{pinned ? '要復習にした' : '要復習にする'}</button>
+      <button type="button" disabled={nextDisabled} onClick={onNext} {...nextProps} className="flex min-h-12 items-center justify-center gap-1 rounded-2xl bg-indigo-600 text-sm font-bold text-white shadow-md shadow-indigo-200 active:scale-95 disabled:opacity-30">{nextLabel}<ChevronRight className="h-4 w-4" aria-hidden /></button>
+      <button type="button" onClick={onRetry} {...retryProps} className="col-span-2 flex min-h-11 items-center justify-center gap-1.5 rounded-2xl border border-slate-200 bg-white text-sm font-bold text-slate-600 active:bg-slate-50"><RotateCcw className="h-4 w-4" aria-hidden />解き直す（選択と解説をリセット）</button>
     </div>
   );
 }

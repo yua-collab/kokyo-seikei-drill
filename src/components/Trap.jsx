@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, Scale, Search } from 'lucide-react';
 import { useProgress } from '../lib/store.jsx';
 import { useNav } from '../lib/nav.js';
 import { INDEX, normKana, chapters, chapterName, chapterShort, cLabel, refTitle, subjectOf, trapViews } from '../lib/data.js';
-import { Pills, PinBtn, Prose } from './ui.jsx';
+import { AfterRow, ExplainBox, PinBtn, Prose } from './ui.jsx';
 import { IcFlame, IcNg, IcOk } from './icons.jsx';
 
 // ひっかけ対比：2〜4つの用語・考え方を並べ、設問ごとに「どちらの話か」をタップで確かめる
@@ -22,23 +22,31 @@ const maskAnswer = (text, answer) => {
   return out;
 };
 
-function Prompt({ t, p, i, tone, onSolved, onRetry, solved }) {
+// 1問の状態 st：{ bad: まちがえて選んだ語, solved }。親が持つので、セットを切り替えても残る
+function Prompt({ t, p, i, st, onPick }) {
   const prog = useProgress();
-  const { jump } = useNav();
   const k = p.key;
-  const [bad, setBad] = useState([]);
   const [shake, setShake] = useState(null);
-  const [tries, setTries] = useState(0);
+  const bad = st?.bad ?? [];
+  const solved = !!st?.solved;
+  const tries = bad.length;
   const pick = (it) => {
     if (solved) return;
-    if (it === p.answer) { if (tries === 0) prog.answer(k, true); onSolved(i); }
-    else { if (tries === 0) prog.answer(k, false); setTries(tries + 1); setBad([...bad, it]); setShake(it); setTimeout(() => setShake(null), 400); }
+    const ok = it === p.answer;
+    if (tries === 0) prog.answer(k, ok); // 習得は、最初に選んだ答えが正解のときだけ
+    if (!ok) { setShake(it); setTimeout(() => setShake(null), 400); }
+    onPick(it, ok);
   };
   const pinned = prog.mark[k] === 'pin';
   return (
-    <div className="border-b border-slate-200 pb-5 last:border-b-0">
+    <div className="border-b border-slate-200 pb-5 last:border-b-0" data-trap-prompt={i}>
       <div className="mb-3 flex items-start justify-between gap-2">
-        <p className="text-base font-bold leading-relaxed text-slate-800"><span className="mr-1 text-indigo-600">Q{i + 1}</span><Prose text={p.q} /></p>
+        <p className="text-base font-bold leading-relaxed text-slate-800">
+          <span className={`mr-1 inline-flex items-center gap-0.5 ${!solved ? 'text-indigo-600' : tries ? 'text-rose-600' : 'text-emerald-600'}`}>
+            Q{i + 1}{solved && (tries ? <><IcNg /><span className="sr-only">最初の答えは不正解</span></> : <><IcOk /><span className="sr-only">正解</span></>)}
+          </span>
+          <Prose text={p.q} />
+        </p>
         <PinBtn small on={pinned} onClick={() => prog.pin(k, !pinned)} />
       </div>
       <div className="flex flex-wrap gap-2">
@@ -56,25 +64,43 @@ function Prompt({ t, p, i, tone, onSolved, onRetry, solved }) {
       {tries > 0 && !solved && (
         <div className="animate-fade-in mt-2 space-y-2">
           <p className="text-sm font-bold text-rose-600"><IcNg /> 違います。もう一度選べます</p>
-          {p.why && <div className="rounded-xl border border-rose-200/80 bg-rose-50 p-3 text-sm leading-relaxed text-rose-900" data-trap-why-wrong><span className="mr-1 font-bold">対比の要点（答えは伏せています）：</span><Prose text={maskAnswer(p.why, p.answer)} /></div>}
+          {p.why && <div className="rounded-xl border border-amber-200/80 bg-amber-50/70 p-2.5 text-sm leading-relaxed text-slate-800" data-trap-why-wrong><span className="mr-1 font-bold">対比の要点（答えは伏せています）：</span><Prose text={maskAnswer(p.why, p.answer)} /></div>}
         </div>
       )}
-      {solved && (
-        <div className="animate-fade-in mt-3 space-y-2">
-          <p className="text-sm font-bold text-emerald-700"><IcOk /> 正解：{p.answer}</p>
-          {tries > 0 && <button type="button" data-trap-retry onClick={() => { setBad([]); setTries(0); onRetry(); }} className="min-h-10 rounded-xl border border-indigo-200 bg-white px-3 text-xs font-bold text-indigo-700 active:bg-indigo-50">解き直す（正解すると習得済みに数えます）</button>}
-          <div className="rounded-xl border border-rose-200/80 bg-rose-50 p-3 text-sm leading-relaxed text-rose-900"><span className="mr-1 font-bold">共テひっかけ注意：</span><Prose text={p.why} /></div>
-          <div className="flex flex-wrap gap-1.5">
-            {(p.examTags ?? []).map((x) => <span key={x} className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-1 text-[11px] font-bold text-rose-700"><IcFlame />{x}</span>)}
-            {(p.relatedIds ?? []).filter((id) => INDEX.has(id)).map((id) => (
-              <button key={id} type="button" onClick={() => jump(id)} className={`inline-flex min-h-9 items-center gap-0.5 rounded-full px-3 py-1.5 text-[11px] font-bold ${INDEX.get(id).stage === 'C' ? 'bg-indigo-600 text-white' : 'border border-indigo-200 bg-indigo-50 text-indigo-800'}`}>
-                {INDEX.get(id).stage === 'C' ? <><IcFlame className="mr-1" />{cLabel(INDEX.get(id).item)}</> : refTitle(id)}<ChevronRight className="h-3 w-3" />
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
+      {solved && p.why && <ExplainBox items={[{ text: p.why }]} />}
     </div>
+  );
+}
+
+// 全問終了後：まとめ・注意・出典・関連を1回だけ出す（同じ出典・同じリンクは1つにまとめる）
+function Summary({ t, stOf, onNext, nextLabel, onRetry }) {
+  const { jump } = useNav();
+  const keys = t.prompts.map((p) => p.key);
+  const missedIdx = t.prompts.map((_, i) => i).filter((i) => stOf(t.prompts[i]).bad.length > 0);
+  const tags = [...new Set(t.prompts.flatMap((p) => p.examTags ?? []))];
+  const links = [...new Set(t.prompts.flatMap((p) => p.relatedIds ?? []))].filter((id) => INDEX.has(id));
+  const ok = !missedIdx.length;
+  return (
+    <section className="animate-fade-in mt-5" data-trap-summary>
+      <p data-trap-result={ok ? 'ok' : 'ng'} className={`rounded-xl p-3 text-center font-bold ${ok ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'}`}>
+        {ok ? <><IcOk /> 全問正解！</> : <><IcNg /> {t.prompts.length}問中 {t.prompts.length - missedIdx.length}問を1回で正解</>}
+      </p>
+      <div className="mt-3 rounded-xl border border-rose-200/80 bg-rose-50 p-3 text-sm leading-relaxed text-rose-900" data-trap-caution>
+        <p><span className="mr-1 font-bold">共テひっかけ注意：</span>「{t.items.join('」「')}」の入れ替えに注意。</p>
+        {!ok && <p className="mt-1">{missedIdx.map((i) => `Q${i + 1}`).join('・')} の解説を見直そう。まちがえたあとの選び直しは、習得済みに数えません。</p>}
+      </div>
+      {(tags.length > 0 || links.length > 0) && (
+        <div className="mt-3 flex flex-wrap gap-1.5" data-trap-refs>
+          {tags.map((x) => <span key={x} className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-1 text-[11px] font-bold text-rose-700"><IcFlame />{x}</span>)}
+          {links.map((id) => (
+            <button key={id} type="button" onClick={() => jump(id)} className={`inline-flex min-h-9 items-center gap-0.5 rounded-full px-3 py-1.5 text-[11px] font-bold ${INDEX.get(id).stage === 'C' ? 'bg-indigo-600 text-white' : 'border border-indigo-200 bg-indigo-50 text-indigo-800'}`}>
+              {INDEX.get(id).stage === 'C' ? <><IcFlame className="mr-1" />{cLabel(INDEX.get(id).item)}</> : refTitle(id)}<ChevronRight className="h-3 w-3" />
+            </button>
+          ))}
+        </div>
+      )}
+      <AfterRow keys={keys} missed={missedIdx.map((i) => keys[i])} onNext={onNext} nextLabel={nextLabel} nextProps={{ 'data-trap-next': true }} onRetry={onRetry} retryProps={{ 'data-trap-retry': true }} />
+    </section>
   );
 }
 
@@ -101,21 +127,32 @@ export default function Trap({ setId, onPick, tf, setTf, origin, onBack, local =
   useEffect(() => { if (outOfFilter) setTf({ subject: '全部', chapter: 'all' }); }, [outOfFilter]);
   const t = target ?? views[0];
   const [search, setSearch] = useState(''); // セット選択の検索（用語・設問の文）
-  const [solvedMap, setSolvedMap] = useState({}); // 解いた設問は、セットを切り替えても残す（この画面を開いている間）
+  const [answers, setAnswers] = useState({}); // 設問の答え方は、セットを切り替えても残す（この画面を開いている間）
+  const [listOpen, setListOpen] = useState(false); // セット一覧はふだん畳んでおく
   if (!t) return <p className="py-16 text-center text-slate-500">ひっかけ対比のデータがありません。</p>;
-  const solved = (p) => !!solvedMap[p.key];
-  const mark = (p) => setSolvedMap((m) => ({ ...m, [p.key]: true }));
+  const stOf = (p) => answers[p.key] ?? { bad: [], solved: false };
+  const pickAnswer = (p, it, ok) => {
+    setListOpen(false); // 解き始めたら一覧は隠す
+    setAnswers((m) => { const s = m[p.key] ?? { bad: [], solved: false }; return { ...m, [p.key]: ok ? { ...s, solved: true } : { ...s, bad: [...s.bad, it] } }; });
+  };
+  const retrySet = () => { setAnswers((m) => { const n = { ...m }; for (const p of t.prompts) delete n[p.key]; return n; }); window.scrollTo?.({ top: 0, behavior: 'auto' }); };
   const idx = views.indexOf(t);
+  const openSet = (id) => { onPick(id); setListOpen(false); setSearch(''); window.scrollTo?.({ top: 0, behavior: 'auto' }); };
+  const started = t.prompts.some((p) => stOf(p).solved || stOf(p).bad.length > 0);
+  const allSolved = t.prompts.every((p) => stOf(p).solved);
+  const isLast = idx === views.length - 1;
 
   const sk = normKana(search);
   const hit = (x) => !sk || x.items.some((it) => normKana(it).includes(sk)) || x.prompts.some((p) => normKana(p.q).includes(sk) || normKana(p.answer).includes(sk));
-  const shownViews = views.filter((x) => x.id === t.id || hit(x)); // 選んでいるセットは、検索に合わなくても残す
-  const hitN = views.filter(hit).length;
-  const none = !!sk && hitN === 0;
-  const pills = shownViews.map((x) => ({
-    id: x.id, label: x.items.slice(0, 2).join('／'), sub: x.chs.map((c) => chapterShort(c, local)).join('・'),
-    done: x.prompts.every((p) => solvedMap[p.key]),
-  }));
+  const shownViews = views.filter(hit);
+  // 章の見出しは、章ごとに1回だけ
+  const groups = [];
+  for (const x of shownViews) {
+    const label = x.chs.map((c) => chapterShort(c, local)).join('・');
+    let g = groups.find((y) => y.label === label);
+    if (!g) groups.push(g = { label, list: [] });
+    g.list.push(x);
+  }
   const pickSubject = (sub) => {
     setTf({ subject: sub, chapter: 'all' });
     const first = trapViews({ chapterIds: sub === '全部' ? undefined : chapters.filter((c) => subjectOf(c) === sub).map((c) => c.chapterId), merge: true })[0];
@@ -147,29 +184,59 @@ export default function Trap({ setId, onPick, tf, setTf, origin, onBack, local =
           <button type="button" data-trap-all onClick={() => { setTf({ subject: '全部', chapter: 'all' }); const first = trapViews({ merge: true })[0]; if (first) onPick(first.id); }} className="min-h-9 shrink-0 rounded-lg bg-white px-3 text-xs font-bold text-violet-700 ring-1 ring-violet-200 active:bg-violet-100">全セットを見る</button>
         </div>
       )}
-      {!themed && (
-      <div className="no-scrollbar -mx-4 mb-1.5 flex gap-1.5 overflow-x-auto px-4 pb-1" role="radiogroup" aria-label="分野で絞り込み">
-        {chip(tf.subject === '全部', () => pickSubject('全部'), '全部', count('全部'), 'radio')}
-        {subjects.map((x) => <React.Fragment key={x}>{chip(tf.subject === x, () => pickSubject(x), x, count(x), 'radio')}</React.Fragment>)}
-      </div>
-      )}
-      {!themed && chapterList.length > 1 && (
-        <div className="no-scrollbar -mx-4 mb-2 flex gap-1.5 overflow-x-auto px-4 pb-1" role="radiogroup" aria-label="章で絞り込み">
-          {chip(tf.chapter === 'all', () => pickChapter('all'), tf.subject === '全部' ? '全章' : `${tf.subject}の全章`, trapViews({ chapterIds: chapterList.map((c) => c.chapterId), merge: true }).length, 'radio')}
-          {chapterList.map((c) => <React.Fragment key={c.chapterId}>{chip(tf.chapter === c.chapterId, () => pickChapter(c.chapterId), chapterShort(c, local), (c.trapSets ?? []).length, 'radio')}</React.Fragment>)}
+      <h2 className="mb-2 flex items-center gap-1.5 text-lg font-extrabold text-slate-900"><Scale className="h-5 w-5 text-indigo-600" />ひっかけ対比
+        <span className="ml-auto text-xs font-bold text-slate-400" data-trap-position>セット {idx + 1}／{views.length}</span></h2>
+      <button type="button" data-trap-list-toggle aria-expanded={listOpen} onClick={() => setListOpen(!listOpen)}
+        className="mb-2 flex min-h-11 w-full items-center gap-2 rounded-xl bg-white px-3 text-left text-sm font-bold text-indigo-700 ring-1 ring-slate-200 active:bg-indigo-50">
+        <Search size={16} className="shrink-0 text-slate-400" />
+        <span className="min-w-0 flex-1">{listOpen ? 'セット一覧を閉じる' : 'ほかのセットを探す'}</span>
+        <ChevronRight className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${listOpen ? 'rotate-90' : ''}`} aria-hidden />
+      </button>
+      {listOpen && (
+        <div className="mb-4 rounded-2xl border border-slate-200 bg-slate-50 p-2" data-trap-list>
+          <div className="px-2">
+            {!themed && (
+            <div className="no-scrollbar -mx-2 mb-1.5 flex gap-1.5 overflow-x-auto px-2 pb-1" role="radiogroup" aria-label="分野で絞り込み">
+              {chip(tf.subject === '全部', () => pickSubject('全部'), '全部', count('全部'), 'radio')}
+              {subjects.map((x) => <React.Fragment key={x}>{chip(tf.subject === x, () => pickSubject(x), x, count(x), 'radio')}</React.Fragment>)}
+            </div>
+            )}
+            {!themed && chapterList.length > 1 && (
+              <div className="no-scrollbar -mx-2 mb-2 flex gap-1.5 overflow-x-auto px-2 pb-1" role="radiogroup" aria-label="章で絞り込み">
+                {chip(tf.chapter === 'all', () => pickChapter('all'), tf.subject === '全部' ? '全章' : `${tf.subject}の全章`, trapViews({ chapterIds: chapterList.map((c) => c.chapterId), merge: true }).length, 'radio')}
+                {chapterList.map((c) => <React.Fragment key={c.chapterId}>{chip(tf.chapter === c.chapterId, () => pickChapter(c.chapterId), chapterShort(c, local), (c.trapSets ?? []).length, 'radio')}</React.Fragment>)}
+              </div>
+            )}
+          </div>
+          <label className="mb-2 flex h-11 items-center gap-2 rounded-xl bg-white px-3 ring-1 ring-slate-200">
+            <Search size={16} className="text-slate-400" />
+            <input value={search} onChange={(e) => setSearch(e.target.value)} data-trap-search placeholder="セットを検索（例：ロック、ろーれんつ、抵抗権）" className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none" />
+            {search && <span className="shrink-0 text-xs font-bold text-slate-400">{shownViews.length}件</span>}
+          </label>
+          {shownViews.length === 0 ? (
+            <p className="rounded-xl bg-white p-6 text-center text-sm font-bold text-slate-500" data-trap-none>「{search}」に該当するセットはありません。<span className="mt-1 block text-xs font-medium text-slate-400">別のことばで検索するか、分野・章の絞り込みを変えてください。</span></p>
+          ) : (
+            <div className="max-h-[55vh] overflow-y-auto">
+              {groups.map((g) => (
+                <div key={g.label} className="mb-2">
+                  <p className="px-1 py-1 text-[11px] font-extrabold text-emerald-700">{g.label}</p>
+                  <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl bg-white ring-1 ring-slate-200">
+                    {g.list.map((x) => (
+                      <li key={x.id}>
+                        <button type="button" data-trap-set={x.id} aria-current={x.id === t.id} onClick={() => openSet(x.id)}
+                          className={`flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left text-sm font-bold leading-snug ${x.id === t.id ? 'bg-indigo-50 text-indigo-800' : 'text-slate-700 active:bg-slate-50'}`}>
+                          <span className="min-w-0 flex-1">{x.items.join('／')}</span>
+                          {x.prompts.every((p) => answers[p.key]?.solved) && <span className="shrink-0 text-emerald-600" aria-label="解き終わり">✓</span>}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
-      <label className="mb-2 flex h-11 items-center gap-2 rounded-xl bg-white px-3 ring-1 ring-slate-200">
-        <Search size={16} className="text-slate-400" />
-        <input value={search} onChange={(e) => setSearch(e.target.value)} data-trap-search placeholder="セットを検索（例：ロック、ろーれんつ、抵抗権）" className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none" />
-        {search && <span className="shrink-0 text-xs font-bold text-slate-400">{hitN}件</span>}
-      </label>
-      {none ? (
-        <p className="rounded-2xl bg-white p-8 text-center text-sm font-bold text-slate-500 ring-1 ring-slate-200" data-trap-none>「{search}」に該当するセットはありません。<span className="mt-1 block text-xs font-medium text-slate-400">別のことばで検索するか、分野・章の絞り込みを変えてください。</span></p>
-      ) : (<>
-      <Pills items={pills} activeId={t.id} onPick={onPick} />
-      <h2 className="mb-1 flex items-center gap-1.5 text-lg font-extrabold text-slate-900"><Scale className="h-5 w-5 text-indigo-600" />ひっかけ対比
-        <span className="ml-auto text-xs font-bold text-slate-400" data-trap-position>セット {idx + 1}／{views.length}</span></h2>
       <p className="mb-1.5 flex flex-wrap items-center gap-1.5 text-xs" data-trap-chapter={t.chs.map((c) => c.chapterId).join(',')}>
         {t.chs.map((c) => (
           <span key={c.chapterId} className="inline-flex min-w-0 items-center gap-1">
@@ -178,25 +245,34 @@ export default function Trap({ setId, onPick, tf, setTf, origin, onBack, local =
           </span>
         ))}
       </p>
-      <p className="mb-3 px-0.5 text-xs text-slate-500">設問ごとに「どちらの話か」をタップ。正解すると、下の対比ボードの該当する列に入ります。（このセットの設問：{nQ}問）</p>
+      {/* いま解いているセットの分類を全部、ボードと同じ色で出す（解き始めたらボードの見出しが代わりになる） */}
+      {!started && (
+        <div className="mb-2 flex flex-wrap gap-1.5" data-trap-current>
+          {t.items.map((it, j) => <span key={it} className={`rounded-lg border px-2.5 py-1 text-sm font-extrabold ${TONE[j % 4].chip}`}>{it}</span>)}
+        </div>
+      )}
+      <p className="mb-3 px-0.5 text-xs text-slate-500">設問ごとに「どちらの話か」をタップ。（このセットの設問：{nQ}問）</p>
 
-      <div className="mb-4 grid grid-cols-2 gap-2">
-        {t.items.map((it, j) => {
-          const got = t.prompts.filter((p) => p.answer === it && solved(p));
-          return (
-            <div key={it} className={`min-h-24 rounded-2xl border p-2.5 ${TONE[j % 4].col}`}>
-              <div className={`mb-2 rounded-lg px-2 py-1.5 text-center text-sm font-extrabold ${TONE[j % 4].head}`}>{it}</div>
-              {got.length === 0 && <p className="px-1 text-center text-[11px] text-slate-400">まだ空です</p>}
-              {got.map((p) => <p key={p.key} className="animate-fade-in mb-1.5 rounded-lg bg-white/90 p-2 text-xs leading-relaxed text-slate-700 shadow-sm"><Prose text={p.why} /></p>)}
-            </div>
-          );
-        })}
-      </div>
+      {started && (
+        <div className="mb-4 grid grid-cols-2 gap-2" data-trap-board>
+          {t.items.map((it, j) => {
+            const got = t.prompts.map((p, i) => (p.answer === it && stOf(p).solved ? `Q${i + 1}` : null)).filter(Boolean);
+            return (
+              <div key={it} className={`rounded-2xl border p-2 ${TONE[j % 4].col}`}>
+                <div className={`rounded-lg px-2 py-1.5 text-center text-sm font-extrabold ${TONE[j % 4].head}`}>{it}</div>
+                <p className="mt-1.5 min-h-5 text-center text-xs font-bold text-slate-700">{got.length ? got.join('・') : <span className="font-medium text-slate-400">まだ空です</span>}</p>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       <div className="space-y-5">
-        {t.prompts.map((p, i) => <Prompt key={p.key} t={t} p={p} i={i} tone={i} solved={solved(p)} onSolved={() => mark(p)} onRetry={() => setSolvedMap((m) => ({ ...m, [p.key]: false }))} />)}
+        {t.prompts.map((p, i) => <Prompt key={p.key} t={t} p={p} i={i} st={answers[p.key]} onPick={(it, ok) => pickAnswer(p, it, ok)} />)}
       </div>
-      </>)}
+      {allSolved && <Summary t={t} stOf={stOf} onRetry={retrySet}
+        onNext={() => (isLast ? (setListOpen(true), window.scrollTo?.({ top: 0, behavior: 'auto' })) : openSet(views[idx + 1].id))}
+        nextLabel={isLast ? 'セット一覧へ' : '次のセット'} />}
     </div>
   );
 }
