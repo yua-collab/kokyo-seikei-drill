@@ -4,6 +4,7 @@ import { useProgress } from '../lib/store.jsx';
 import { useNav } from '../lib/nav.js';
 import { CAT_LABEL, CAT_STYLE, chapterShort, noteIdsForItem, sectionStyle } from '../lib/data.js';
 import { Empty, NoteBtn, PinBtn, ReviewFlags, Seg, TagChips, useTapGuard } from './ui.jsx';
+import { IcBulb, IcDone, IcParty, IcPin } from './icons.jsx';
 
 const RAYS = [-72, -36, 0, 36, 72];
 
@@ -106,7 +107,7 @@ export default function StageA({ list, activeId, setActiveId, shuffled, onShuffl
           actions={[['OKを省くをやめる', () => setHideOk(false)], ['ホームへ', goHome]]} />
       ) : mode === 'list' ? (
         <div className="space-y-2.5">
-          <p className="px-1 text-xs text-slate-500">💡 1タップで答え表示 → もう1タップで「OK（習得済み）」　／　📌 で要復習</p>
+          <p className="px-1 text-xs text-slate-500"><IcBulb className="text-amber-500" /> 1タップで答え表示 → もう1タップで「OK（習得済み）」　／　<IcPin className="text-amber-600" /> で要復習</p>
           {view.map(({ item, ch }, i) => {
             const open = revealed.has(item.id);
             const ok = mastered(item.id);
@@ -149,7 +150,7 @@ export default function StageA({ list, activeId, setActiveId, shuffled, onShuffl
           {onBatchEnd && <button type="button" data-batch-end onClick={onBatchEnd} className="mt-2 min-h-12 w-full rounded-2xl bg-emerald-500 text-sm font-bold text-white shadow-sm active:scale-95">次の{batchSize}問へ ›</button>}
         </div>
       ) : finished ? (
-        <Done title="この範囲を終えました 🎉" sub={`OK ${okCount}／${inChap.length}問`}
+        <Done title={<>この範囲を終えました <IcParty className="text-amber-500" /></>} sub={`OK ${okCount}／${inChap.length}問`}
           actions={[['最初からもう一度', () => { setFinished(false); setActiveId(view[0].item.id); }], ['一覧で見る', () => { setFinished(false); setMode('list'); }], ['ホームへ', goHome]]} />
       ) : (
         <Card view={view} idx={idx} setActiveId={setActiveId} flipped={flipped} setFlipped={setFlipped} prog={prog} mastered={mastered} guard={guard} onFinish={() => (onBatchEnd ? onBatchEnd() : setFinished(true))} />
@@ -191,7 +192,7 @@ function Card({ view, idx, setActiveId, flipped, setFlipped, prog, mastered, gua
         <span className="flex items-center gap-1.5"><Cat item={item} /></span>
         <span data-card-pos>{idx + 1} / {view.length}</span>
       </div>
-      <p className="px-1 text-xs text-slate-500" data-card-hint>💡 1タップで答え表示 → もう1タップでOK（次のカードへ）</p>
+      <p className="px-1 text-xs text-slate-500" data-card-hint><IcBulb className="text-amber-500" /> 1タップで答え表示 → もう1タップでOK（次のカードへ）</p>
 
       <div role="button" tabIndex={0} data-card onPointerDown={guard.onPointerDown} onClick={(e) => { if (guard.ok(e)) tapCard(); }}
         onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); tapCard(); } }}
@@ -221,7 +222,7 @@ function Card({ view, idx, setActiveId, flipped, setFlipped, prog, mastered, gua
           {flipped && <p className="mt-3 text-xs font-semibold text-slate-400">もう一度タップでOK → 次へ</p>}
         </div>
         <div className="flex items-center justify-between text-[11px] text-slate-400">
-          <span>{mastered(item.id) ? '✅ 習得済み' : pin ? '📌 要復習' : '未習得'}</span>
+          <span>{mastered(item.id) ? <><IcDone className="text-emerald-600" /> 習得済み</> : pin ? <><IcPin className="text-amber-600" /> 要復習</> : '未習得'}</span>
           {item.page != null && <span>p.{item.page}</span>}
         </div>
       </div>

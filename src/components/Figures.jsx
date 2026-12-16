@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowRight, Eye, Layers, Maximize2, X } from 'lucide-react';
 import { isObj } from '../lib/util.js';
 import { Rich } from './rich.jsx';
@@ -140,7 +140,7 @@ function Chain({ f }) {
 function Unsupported({ f, page }) {
   return (
     <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
-      <span className="inline-flex items-center gap-1 rounded-full bg-amber-500 px-2.5 py-1 text-xs font-bold text-white"><Eye className="h-3.5 w-3.5" />📄 図は紙のワーク{page != null ? ` p.${page}` : ''} を見る</span>
+      <span className="inline-flex items-center gap-1 rounded-full bg-amber-500 px-2.5 py-1 text-xs font-bold text-white"><Eye className="h-3.5 w-3.5" />図は紙のワーク{page != null ? ` p.${page}` : ''} を見る</span>
       <p className="mt-2 whitespace-pre-line leading-relaxed">{f.description}</p>
       <p className="mt-2 text-xs text-amber-800">※ この図だけは紙の図が必要です。下の設問は、アプリの中でそのまま解けます。</p>
     </div>
@@ -148,26 +148,61 @@ function Unsupported({ f, page }) {
 }
 
 // ---- SVGファイルで用意した図（GeminiがHTML/SVGで再現した複雑な図など） ----
-// 図をタップすると、画面いっぱいに拡大して表示する（もう一度タップで、さらに大きく／元の大きさ。閉じるで元の画面へ）。
+// 図をタップすると、画面いっぱいに拡大して表示する。
+//   ・最初は「全体が収まる大きさ」（軸ラベルまで含めて、縦横とも画面内に収める）。ここではスクロールしない
+//   ・もう一度タップ（または右上のボタン）で、×1.5 → ×2.2 → 全体、の順に段階的に拡大する。拡大中は、拡大表示の中だけをスクロールする
+//   ・拡大表示の間は、うしろのページはスクロールさせない（二重スクロールバーを出さない）
 // 図そのものの表示は、そのまま
+const ZOOMS = [1, 1.5, 2.2];
+const ZOOM_LABEL = ['拡大', 'さらに拡大', '全体を見る'];
 function Lightbox({ src, alt, onClose }) {
-  const [zoom, setZoom] = useState(false);
+  const [step, setStep] = useState(0);
+  const z = ZOOMS[step];
+  const next = () => setStep((s) => (s + 1) % ZOOMS.length);
+  const boxRef = useRef(null);
+  const [box, setBox] = useState({ w: 0, h: 0 }); // 図の領域の大きさ
+  const [ratio, setRatio] = useState(0); // 図の縦横比（幅÷高さ）。読み込み前は 0
+  useLayoutEffect(() => {
+    const el = boxRef.current;
+    const measure = () => setBox({ w: el.clientWidth, h: el.clientHeight });
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const fitW = ratio && box.w && box.h ? Math.min(box.w, box.h * ratio) : 0; // 領域に全体が収まる幅
+  const imgW = fitW * z;
+  const imgH = ratio ? imgW / ratio : 0;
   useEffect(() => {
     const h = (e) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
   }, [onClose]);
+  // 開いている間は、うしろのページ（body / html）をスクロールさせない
+  useEffect(() => {
+    const els = [document.documentElement, document.body];
+    const prev = els.map((el) => el.style.overflow);
+    els.forEach((el) => { el.style.overflow = 'hidden'; });
+    return () => els.forEach((el, i) => { el.style.overflow = prev[i]; });
+  }, []);
   return (
     <div className="fixed inset-0 z-[60] flex flex-col bg-slate-900/95" role="dialog" aria-modal="true" aria-label={`${alt}（拡大）`}>
       <div className="flex shrink-0 items-center justify-between gap-2 px-4 py-2.5 text-white">
         <span className="min-w-0 truncate text-sm font-bold">{alt}</span>
         <div className="flex shrink-0 items-center gap-2">
-          <button type="button" onClick={() => setZoom((z) => !z)} className="min-h-10 rounded-full bg-white/15 px-3 text-xs font-bold active:bg-white/25">{zoom ? '全体を見る' : 'さらに拡大'}</button>
+          <button type="button" data-lightbox-zoom onClick={next} aria-label={`${ZOOM_LABEL[step]}（いまは×${z}）`} className="min-h-10 rounded-full bg-white/15 px-3 text-xs font-bold active:bg-white/25">{ZOOM_LABEL[step]}</button>
           <button type="button" onClick={onClose} aria-label="閉じる" className="grid h-10 w-10 place-items-center rounded-full bg-white/15 active:bg-white/25"><X className="h-5 w-5" /></button>
         </div>
       </div>
-      <div className="min-h-0 flex-1 overflow-auto bg-white" style={{ touchAction: 'pan-x pan-y pinch-zoom' }} onClick={() => setZoom((z) => !z)}>
-        <img src={src} alt={alt} data-lightbox-img className="block max-w-none bg-white" style={{ width: zoom ? '260%' : '100%', height: 'auto' }} />
+      {/* 図の領域：absolute で領域いっぱいに広げ、その中だけをスクロールさせる。
+          図の大きさは、領域に収まる大きさ（fit）の z 倍。fit は図の縦横比から計算するので、×1 は軸ラベルまで切れずに収まり、拡大しても上下左右に余白がたまらない */}
+      <div className="relative min-h-0 flex-1 bg-white">
+        <div ref={boxRef} className="absolute inset-0 overflow-auto overscroll-contain" data-lightbox-scroll style={{ touchAction: 'pan-x pan-y pinch-zoom' }} onClick={next}>
+          <div style={{ display: 'grid', placeItems: 'center', width: Math.max(box.w, imgW), height: Math.max(box.h, imgH) }}>
+            <img src={src} alt={alt} data-lightbox-img data-zoom={z} onLoad={(e) => setRatio(e.currentTarget.naturalWidth / e.currentTarget.naturalHeight || 0)}
+              className="block bg-white object-contain" style={ratio ? { width: imgW, height: imgH } : { width: '100%', height: '100%' }} />
+          </div>
+        </div>
       </div>
       <button type="button" onClick={onClose} className="shrink-0 bg-indigo-600 py-3.5 text-sm font-bold text-white active:bg-indigo-500" style={{ paddingBottom: 'calc(0.875rem + env(safe-area-inset-bottom))' }}>閉じて元の画面に戻る</button>
     </div>

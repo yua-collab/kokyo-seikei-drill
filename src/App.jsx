@@ -5,7 +5,7 @@ import {
   FILTERS, FORECAST_CASES, FORECAST_CASE_MAP, FORECAST_MAP, FORECAST_THEMES, INDEX, STAGE_IDS, UNIT_NAME, buildLists, chapterName, chapters, entries,
   caseTally, forecastIds, forecastTally, isCaseMastered, isMastered, resolveList, tally, traps, trapTally, trapViews, weakCount,
 } from './lib/data.js';
-import { loadPosition, savePosition } from './lib/position.js';
+import { loadPosition, savePosition, scopeForSave } from './lib/position.js';
 import { circ, shuffled } from './lib/util.js';
 import Header from './components/Header.jsx';
 import { Zap } from 'lucide-react';
@@ -18,6 +18,7 @@ import StageB, { resetSavedB } from './components/StageB.jsx';
 import { clearCAns } from './lib/cstore.js';
 import StageC from './components/StageC.jsx';
 import Trap from './components/Trap.jsx';
+import { IcParty, IcShuffle } from './components/icons.jsx';
 
 const toTop = () => window.scrollTo?.({ top: 0, behavior: 'auto' });
 const isWeakItem = (stage, item, prog) => {
@@ -52,6 +53,9 @@ function Main() {
   const [order, setOrder] = useState({ A: null, B: null, C: null });
   const [act, setAct] = useState(initial.act);
   const [last, setLast] = useState(initial.last);
+  // 最後に開いた問題を開いていたときの出題範囲（章・絞り込みなど）。「すぐ演習に戻る」で同じ範囲に戻すため
+  const [lastScope, setLastScope] = useState(initial.lastScope);
+  const [bMode, setBMode] = useState(initial.bMode); // STAGE B のモード：'quiz'（演習）| 'sheet'（赤シート）。開き直しても引き継ぐ
   const [aChap, setAChap] = useState('all'); // STAGE A の章の絞り込み
   const [focus, setFocus] = useState(null); // STAGE A：関連チップで飛んできた用語 { id, n }
   const [toast, setToast] = useState(null);
@@ -202,6 +206,11 @@ function Main() {
       if (!r) return;
       setNote(null); setBatchDone(false);
       if (opts.weak) rebuild({ filter: 'weak' }, true);
+      else if (view !== 'work' && opts.restore && lastScope && buildLists(lastScope, prog)[r.stage].includes(id)) {
+        // 「すぐ演習に戻る」：最後に開いた問題が入っていた範囲（章・絞り込み）をそのまま作り直す
+        rebuild(lastScope, false);
+        setHomeFilter(FILTERS.some((f) => f.id === lastScope.filter) ? lastScope.filter : 'all');
+      }
       else if (view !== 'work') { rebuild({}, !!opts.fresh); setHomeFilter('all'); } // 作業画面の外（ホーム・タグなど）から：前の範囲は引き継がない
       else if (ids[r.stage].includes(id)) { if (opts.fresh) freshOne(id); } // 飛び先が今の範囲内：絞り込みを保つ
       else if (!scope.chapterIds || scope.chapterIds.includes(r.ch.chapterId)) {
@@ -216,11 +225,11 @@ function Main() {
     },
     // 「すぐ演習に戻る」：最後に開いた問題（ステージ問わず）へ。無ければ STAGE B の続きから
     resume: (id, chapterIds) => {
-      if (id && INDEX.has(id)) nav.jump(id);
+      if (id && INDEX.has(id)) nav.jump(id, { restore: true });
       else { rebuild({ chapterIds }); setStage('B'); setView('work'); toTop(); }
     },
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [prog, view, stage, last, ids, scope, tf]);
+  }), [prog, view, stage, last, lastScope, ids, scope, tf]);
 
   // 分野を選んで入ったときは、章番号を分野の中で 1 から振り直して表示する（全部のときは通し番号）
   const local = ['政治', '経済', '公共'].includes(scope.subject);
@@ -238,14 +247,15 @@ function Main() {
   const activeId = list.some((e) => e.item.id === act[stage]) ? act[stage] : list[0]?.item.id;
 
   // 最後に開いた問題（ステージ問わず）を覚える。再読み込みしても、ここから続けられる
-  useEffect(() => { if (view === 'work' && activeId) setLast(activeId); }, [view, stage, activeId]);
-  useEffect(() => { savePosition({ stage, act, last }); }, [stage, act, last]);
+  // （ステージ・章・問題。範囲 scope も一緒に覚えて、「すぐ演習に戻る」で同じ範囲に戻す）
+  useEffect(() => { if (view === 'work' && activeId) { setLast(activeId); setLastScope(scopeForSave(scope)); } }, [view, stage, activeId, scope]);
+  useEffect(() => { savePosition({ stage, act, last, bMode, lastScope }); }, [stage, act, last, bMode, lastScope]);
 
   const shuffleStage = (s) => {
     const o = shuffled(ids[s]);
     setOrder((x) => ({ ...x, [s]: o }));
     setAct((a) => ({ ...a, [s]: o[0] }));
-    setToast({ text: `🔀 1／${lists[s].length}`, n: Date.now() });
+    setToast({ text: <><IcShuffle /> 1／{lists[s].length}</>, n: Date.now() });
     toTop();
   };
   const unshuffle = (s) => {
@@ -316,7 +326,8 @@ function Main() {
   const weakN = weakCount(prog);
 
   const common = {
-    list, activeId, setActiveId: (id) => setAct((a) => ({ ...a, [stage]: id })),
+    // 問題を切り替えたその場で「最後に開いた問題」も更新する（ホームの「すぐ演習に戻る」が、直近の問題を指すように）
+    list, activeId, setActiveId: (id) => { setAct((a) => ({ ...a, [stage]: id })); if (id) setLast(id); },
     local, filter: scope.filter, batchSize: scope.sample ?? null,
     onBatchEnd: scope.sample ? () => { const { sample, ...rest } = scope; const remain = entries(stage, rest, prog).some((e) => !seen[stage].includes(e.item.id)); nextBatch(stage, !remain); } : null,
     shuffled: !!order[stage], onShuffle: () => shuffleStage(stage), onUnshuffle: () => unshuffle(stage),
@@ -369,7 +380,7 @@ function Main() {
           {view === 'trap' && <Trap local={tf.subject !== '全部'} setId={trapId} onPick={setTrapId} tf={tf} setTf={setTf} origin={trapOrigin} onBack={backFromTrap} />}
           {view === 'review' && <Review />}
           {view === 'work' && stage === 'A' && <StageA {...common} chap={aChap} setChap={setAChap} focus={focus} consumeFocus={() => setFocus(null)} />}
-          {view === 'work' && stage === 'B' && <StageB {...common} />}
+          {view === 'work' && stage === 'B' && <StageB {...common} bMode={bMode} setBMode={setBMode} />}
           {view === 'work' && stage === 'C' && <StageC {...common} />}
         </main>
       </div>
@@ -385,7 +396,7 @@ function BatchDone({ stage, size, total, seenN, ok, n, onNext, onRestart, onHome
   const btn = 'min-h-12 rounded-xl text-sm font-bold active:scale-95';
   return (
     <div className="animate-fade-in rounded-3xl border-2 border-emerald-200 bg-emerald-50 px-6 py-10 text-center" data-done data-batch-done>
-      <p className="text-xl font-extrabold text-emerald-800">{remain > 0 ? `この${n}問を終えました 🎉` : 'すべて解き終わりました 🎉'}</p>
+      <p className="text-xl font-extrabold text-emerald-800">{remain > 0 ? `この${n}問を終えました` : 'すべて解き終わりました'} <IcParty className="text-amber-500" /></p>
       <p className="mt-1 text-sm text-emerald-700">この回の習得済み {ok}／{n}{UNIT_NAME[stage]}{remain > 0 ? `　／　残り${remain}${UNIT_NAME[stage]}` : ''}</p>
       <div className="mt-5 flex flex-col gap-2">
         {remain > 0

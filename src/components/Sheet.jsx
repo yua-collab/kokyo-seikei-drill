@@ -4,6 +4,7 @@ import { useNav } from '../lib/nav.js';
 import { INDEX, cLabel, chapterShort, refTitle, trapsForNote } from '../lib/data.js';
 import { parseFlow } from '../lib/util.js';
 import { Prose } from './ui.jsx';
+import { IcFlame } from './icons.jsx';
 
 // 知識展開ボトムシート（プロトタイプの形：アンバーの💡見出し → 属性ラベル → 言い換え・イメージ補助
 // → つながり・因果フロー → 要約 → 共テひっかけ注意報 → インディゴの全幅ジャンプボタン）
@@ -28,7 +29,7 @@ export default function Sheet({ note, onClose }) {
   const chip = (id) => (
     <button key={id} type="button" onClick={() => jump(id)} data-related-chip={id}
       className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-2 text-xs font-bold ${INDEX.get(id).stage === 'C' ? 'border-indigo-600 bg-indigo-600 text-white active:bg-indigo-500' : 'border-indigo-200 bg-indigo-50 text-indigo-800 active:bg-indigo-100'}`}>
-      {INDEX.get(id).stage === 'C' && '🔥 '}{refTitle(id)}
+      {INDEX.get(id).stage === 'C' && <IcFlame className="mr-1" />}{refTitle(id)}
     </button>
   );
 

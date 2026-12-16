@@ -4,6 +4,7 @@ import { useProgress } from '../lib/store.jsx';
 import { useNav } from '../lib/nav.js';
 import { INDEX, normKana, chapters, chapterName, chapterShort, cLabel, refTitle, subjectOf, trapViews } from '../lib/data.js';
 import { Pills, PinBtn, Prose } from './ui.jsx';
+import { IcFlame, IcNg, IcOk } from './icons.jsx';
 
 // ひっかけ対比：2〜4つの用語・考え方を並べ、設問ごとに「どちらの話か」をタップで確かめる
 const TONE = [
@@ -54,20 +55,20 @@ function Prompt({ t, p, i, tone, onSolved, onRetry, solved }) {
       </div>
       {tries > 0 && !solved && (
         <div className="animate-fade-in mt-2 space-y-2">
-          <p className="text-sm font-bold text-rose-600">❌ 違います。もう一度選べます</p>
+          <p className="text-sm font-bold text-rose-600"><IcNg /> 違います。もう一度選べます</p>
           {p.why && <div className="rounded-xl border border-rose-200/80 bg-rose-50 p-3 text-sm leading-relaxed text-rose-900" data-trap-why-wrong><span className="mr-1 font-bold">対比の要点（答えは伏せています）：</span><Prose text={maskAnswer(p.why, p.answer)} /></div>}
         </div>
       )}
       {solved && (
         <div className="animate-fade-in mt-3 space-y-2">
-          <p className="text-sm font-bold text-emerald-700">⭕ 正解：{p.answer}</p>
+          <p className="text-sm font-bold text-emerald-700"><IcOk /> 正解：{p.answer}</p>
           {tries > 0 && <button type="button" data-trap-retry onClick={() => { setBad([]); setTries(0); onRetry(); }} className="min-h-10 rounded-xl border border-indigo-200 bg-white px-3 text-xs font-bold text-indigo-700 active:bg-indigo-50">解き直す（正解すると習得済みに数えます）</button>}
           <div className="rounded-xl border border-rose-200/80 bg-rose-50 p-3 text-sm leading-relaxed text-rose-900"><span className="mr-1 font-bold">共テひっかけ注意：</span><Prose text={p.why} /></div>
           <div className="flex flex-wrap gap-1.5">
-            {(p.examTags ?? []).map((x) => <span key={x} className="rounded-full bg-rose-100 px-2 py-1 text-[11px] font-bold text-rose-700">🔥 {x}</span>)}
+            {(p.examTags ?? []).map((x) => <span key={x} className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-1 text-[11px] font-bold text-rose-700"><IcFlame />{x}</span>)}
             {(p.relatedIds ?? []).filter((id) => INDEX.has(id)).map((id) => (
               <button key={id} type="button" onClick={() => jump(id)} className={`inline-flex min-h-9 items-center gap-0.5 rounded-full px-3 py-1.5 text-[11px] font-bold ${INDEX.get(id).stage === 'C' ? 'bg-indigo-600 text-white' : 'border border-indigo-200 bg-indigo-50 text-indigo-800'}`}>
-                {INDEX.get(id).stage === 'C' ? `🔥 ${cLabel(INDEX.get(id).item)}` : refTitle(id)}<ChevronRight className="h-3 w-3" />
+                {INDEX.get(id).stage === 'C' ? <><IcFlame className="mr-1" />{cLabel(INDEX.get(id).item)}</> : refTitle(id)}<ChevronRight className="h-3 w-3" />
               </button>
             ))}
           </div>

@@ -9,6 +9,7 @@ import { Empty, NoteBtn, Pills, PinBtn, Prose, ReviewFlags, ShuffleBtns, TagChip
 import { Figure } from './Figures.jsx';
 import { Rich, RichCtx } from './rich.jsx';
 import { UnderlineQuotes } from './Quote.jsx';
+import { BulbMark, IcFile, IcFlame, IcNg, IcOk } from './icons.jsx';
 
 // 「該当しないものを選べ」のように、選択肢が「その分類に当てはまるか」を問う問題では、
 // 解説の頭の「正しい。／誤り。」を「該当する／該当しない」の見出しに読み替える（本文はそのまま）。問題文から自動で決める
@@ -55,7 +56,7 @@ function Head({ p, ch, kindLabel }) {
       {(p.figures ?? []).map((f, i) => <Figure key={i} f={f} page={p.page} />)}
       {asked.map((d) => (
         <button key={d.id ?? d.term} type="button" onClick={() => jump(d.forId)} className="mt-2 flex min-h-10 w-full items-center justify-between rounded-xl bg-rose-50 px-3 py-2 text-left text-xs font-bold text-rose-700 active:bg-rose-100">
-          <span>🔥 {INDEX.get(d.forId) ? bLabel(INDEX.get(d.forId).item) : 'B'} のダミー選択肢「{dummyTitle(d)}」から出題！</span><ChevronRight className="h-4 w-4 shrink-0" />
+          <span><IcFlame className="mr-0.5" />{INDEX.get(d.forId) ? bLabel(INDEX.get(d.forId).item) : 'B'} のダミー選択肢「{dummyTitle(d)}」から出題！</span><ChevronRight className="h-4 w-4 shrink-0" />
         </button>
       ))}
       {notes.length > 0 && (
@@ -84,7 +85,7 @@ function After({ k, onNext, last, onRetry, endLabel }) {
 }
 
 const Result = ({ ok }) => (
-  <p className={`animate-fade-in mt-3 rounded-xl p-3 text-center font-bold ${ok ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'}`}>{ok ? '⭕ 正解！' : '❌ 不正解'}</p>
+  <p className={`animate-fade-in mt-3 rounded-xl p-3 text-center font-bold ${ok ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'}`}>{ok ? <><IcOk /> 正解！</> : <><IcNg /> 不正解</>}</p>
 );
 
 // 答え方の切替（割り当て／本番マーク）。ここだけ小さめ
@@ -106,14 +107,14 @@ function MarkList({ p, fmt, picked, done, onPick }) {
       {p.markOptions.map((o, i) => {
         const n = i + 1;
         let cls = picked === n ? 'border-indigo-500 bg-indigo-50' : 'border-slate-200 bg-white';
-        let tag = '';
+        let tag = null;
         if (done) {
-          if (n === p.correctMark) { cls = 'border-emerald-500 bg-emerald-50'; tag = '⭕'; }
-          else if (picked === n) { cls = 'border-rose-500 bg-rose-50'; tag = '❌'; }
+          if (n === p.correctMark) { cls = 'border-emerald-500 bg-emerald-50'; tag = 'ok'; }
+          else if (picked === n) { cls = 'border-rose-500 bg-rose-50'; tag = 'ng'; }
         }
         return (
           <button key={i} type="button" disabled={done} onClick={() => onPick(n)} className={`flex min-h-12 w-full items-center gap-2 rounded-xl border-2 px-3 py-2 text-left text-[15px] font-bold transition-all active:scale-[0.99] ${cls}`}>
-            <span className="text-lg">{circ(n)}</span><span className="flex-1">{fmt(o)}</span><span>{tag}</span>
+            <span className="text-lg">{circ(n)}</span><span className="flex-1">{fmt(o)}</span><span>{tag === 'ok' ? <IcOk /> : tag === 'ng' ? <IcNg /> : null}</span>
           </button>
         );
       })}
@@ -181,7 +182,7 @@ function ErrorCorrection({ p, ch, onNext, last, onRetry, endLabel }) {
 
   const choiceNote = (c, show) => show && c.note && (
     <p className="animate-fade-in mt-2 flex gap-1.5 border-t border-slate-200/70 pt-2 text-sm leading-relaxed text-slate-700">
-      <span className="shrink-0">{c.correct ? '💡' : '※'}</span><ExText text={c.note} labels={labels} />
+      {c.correct ? <BulbMark /> : <span className="shrink-0">※</span>}<ExText text={c.note} labels={labels} />
     </p>
   );
 
@@ -208,8 +209,8 @@ function ErrorCorrection({ p, ch, onNext, last, onRetry, endLabel }) {
                 : body}
               {done && (
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs font-bold">
-                  {isAns && <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-white">⭕ 正解</span>}
-                  {isBad && <span className="rounded-full bg-rose-600 px-2 py-0.5 text-white">❌ あなたの選択</span>}
+                  {isAns && <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-white"><IcOk /> 正解</span>}
+                  {isBad && <span className="rounded-full bg-rose-600 px-2 py-0.5 text-white"><IcNg /> あなたの選択</span>}
                   <span className={`rounded-full px-2 py-0.5 ${c.correct ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>{labels ? (c.correct ? `${labels.yes}文` : `${labels.no}文`) : c.correct ? '正しい文' : '誤りの文'}</span>
                   <NoteBtn ids={nids} notes={ch.notes} />
                 </div>
@@ -278,14 +279,14 @@ function Matching({ p, ch, onNext, last, onRetry, endLabel }) {
               {!mark ? (
                 <button type="button" disabled={judged} aria-label={slots[it.key] ? `${it.key}の答えを取り消す` : `${it.key}の答え枠`} onClick={() => (slots[it.key] ? clear(it.key) : setActive(it.key))}
                   className={`min-h-11 min-w-0 flex-1 whitespace-normal rounded-xl border-2 px-3 py-1.5 text-left text-sm font-bold leading-snug [overflow-wrap:anywhere] [word-break:auto-phrase] transition-all ${judged ? (itemOk(it.key) ? 'border-emerald-500 bg-emerald-50 text-emerald-800' : 'border-rose-500 bg-rose-50 text-rose-800') : active === it.key ? 'border-indigo-600 bg-white ring-2 ring-indigo-300' : slots[it.key] ? 'border-indigo-300 bg-indigo-100 text-indigo-900' : 'border-dashed border-slate-300 text-slate-400'}`}>
-                  {judged && (itemOk(it.key) ? '⭕ ' : '❌ ')}{slots[it.key] ? labelOf(slots[it.key]) : 'タップして選ぶ'}
+                  {judged && (itemOk(it.key) ? <IcOk className="mr-1" /> : <IcNg className="mr-1" />)}{slots[it.key] ? labelOf(slots[it.key]) : 'タップして選ぶ'}
                 </button>
               ) : <span className="flex-1" />}
             </div>
             <p className="mt-2 pl-[2.375rem] text-[15px] leading-relaxed [overflow-wrap:anywhere]"><Prose text={it.text} /></p>
             {judged && !mark && !itemOk(it.key) && want && <p className="mt-1.5 pl-[2.375rem] text-sm font-bold text-emerald-700">正解：{labelOf(canon(want[it.key]))}</p>}
             {judged && p.explanations?.[it.key] && (
-              <p className="animate-fade-in mt-2 flex gap-1.5 rounded-xl border border-amber-200/80 bg-amber-50/70 p-2.5 text-sm leading-relaxed text-slate-800"><span>💡</span><span className="min-w-0 flex-1"><Prose text={p.explanations[it.key]} /></span></p>
+              <p className="animate-fade-in mt-2 flex gap-1.5 rounded-xl border border-amber-200/80 bg-amber-50/70 p-2.5 text-sm leading-relaxed text-slate-800"><BulbMark /><span className="min-w-0 flex-1"><Prose text={p.explanations[it.key]} /></span></p>
             )}
           </div>
         ))}
@@ -347,7 +348,7 @@ function Cloze({ p, ch, onNext, last, onRetry, endLabel }) {
     return (
       <button type="button" disabled={judged || mark} onClick={() => { setActive(b.id); if (v) setVals((x) => { const n = { ...x }; delete n[b.id]; return n; }); }}
         className={`mx-0.5 inline-block min-h-9 min-w-16 rounded-lg border px-3 py-0.5 align-baseline text-[15px] font-bold ${cls}`}>
-        {judged && (okOf(b) ? '⭕ ' : '❌ ')}{v ?? `${lab(b.id) || ''} ？？？`}
+        {judged && (okOf(b) ? <IcOk className="mr-1" /> : <IcNg className="mr-1" />)}{v ?? `${lab(b.id) || ''} ？？？`}
       </button>
     );
   };
@@ -377,10 +378,10 @@ function Cloze({ p, ch, onNext, last, onRetry, endLabel }) {
       )}
       {judged && !mark && blanks.some((b) => !okOf(b)) && <p className="mt-3 text-sm font-bold text-emerald-800">正解：{blanks.map((b) => `${lab(b.id) || b.id}＝${b.answer}`).join('　')}</p>}
       {judged && p.explanations && Object.keys(p.explanations).some((k) => k !== '_all') && (
-        <ul className="mt-2 space-y-1.5">{Object.entries(p.explanations).filter(([k]) => k !== '_all').map(([k, t]) => <li key={k} className="flex gap-1.5 rounded-xl border border-amber-200/80 bg-amber-50/70 p-2.5 text-sm"><span>💡</span><span className="min-w-0 flex-1"><b>{lab(k) || k}</b>　<Prose text={t} /></span></li>)}</ul>
+        <ul className="mt-2 space-y-1.5">{Object.entries(p.explanations).filter(([k]) => k !== '_all').map(([k, t]) => <li key={k} className="flex gap-1.5 rounded-xl border border-amber-200/80 bg-amber-50/70 p-2.5 text-sm"><BulbMark /><span className="min-w-0 flex-1"><b>{lab(k) || k}</b>　<Prose text={t} /></span></li>)}</ul>
       )}
       {/* 全体の解説（"_all"）は、「_all」という見出しを付けずに出す */}
-      {judged && p.explanations?._all && <p className="animate-fade-in mt-2 flex gap-1.5 rounded-xl border border-amber-200/80 bg-amber-50/70 p-3 text-sm leading-relaxed text-slate-800"><span>💡</span><span className="min-w-0 flex-1"><Prose text={p.explanations._all} /></span></p>}
+      {judged && p.explanations?._all && <p className="animate-fade-in mt-2 flex gap-1.5 rounded-xl border border-amber-200/80 bg-amber-50/70 p-3 text-sm leading-relaxed text-slate-800"><BulbMark /><span className="min-w-0 flex-1"><Prose text={p.explanations._all} /></span></p>}
       {judged && <Result ok={ok} />}
       {judged && <After k={p.id} onNext={onNext} last={last} onRetry={onRetry} endLabel={endLabel} />}
     </>
@@ -408,8 +409,8 @@ function Choice({ p, ch, onNext, last, onRetry, endLabel }) {
           let cls = 'border-slate-200 bg-white';
           let tag = null;
           if (done) {
-            if (c.n === p.correctChoice) { cls = 'border-emerald-500 bg-emerald-50'; tag = '⭕ 正解'; }
-            else if (picked === c.n) { cls = 'border-rose-400 bg-rose-50'; tag = '❌ あなたの選択'; }
+            if (c.n === p.correctChoice) { cls = 'border-emerald-500 bg-emerald-50'; tag = 'ok'; }
+            else if (picked === c.n) { cls = 'border-rose-400 bg-rose-50'; tag = 'ng'; }
           }
           const nids = done ? noteIdsForChoice(c.text, ch, p.id) : [];
           return (
@@ -417,16 +418,16 @@ function Choice({ p, ch, onNext, last, onRetry, endLabel }) {
               <button type="button" disabled={done} onClick={() => { setPicked(c.n); setCAns(p.id, { picked: c.n }); if (!saved) prog.answer(p.id, c.n === p.correctChoice); }} className="flex min-h-12 w-full gap-2.5 text-left text-[15px] leading-relaxed">
                 <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-slate-100 text-sm font-extrabold text-slate-700">{c.n}</span><span className="flex-1 whitespace-pre-line">{c.text}</span>
               </button>
-              {(tag || nids.length > 0) && <div className="mt-1 flex items-center gap-1.5 text-xs font-bold">{tag && <span className={`rounded-full px-2 py-0.5 text-white ${tag.startsWith('⭕') ? 'bg-emerald-600' : 'bg-rose-600'}`}>{tag}</span>}<NoteBtn ids={nids} notes={ch.notes} /></div>}
-              {done && (ex[String(c.n)] || c.note) && <p className="animate-fade-in mt-2 flex gap-1.5 border-t border-slate-200/70 pt-2 text-sm leading-relaxed text-slate-700"><span>💡</span><ExText text={ex[String(c.n)] ?? c.note} labels={labels} /></p>}
+              {(tag || nids.length > 0) && <div className="mt-1 flex items-center gap-1.5 text-xs font-bold">{tag && <span className={`rounded-full px-2 py-0.5 text-white ${tag === 'ok' ? 'bg-emerald-600' : 'bg-rose-600'}`}>{tag === 'ok' ? <><IcOk /> 正解</> : <><IcNg /> あなたの選択</>}</span>}<NoteBtn ids={nids} notes={ch.notes} /></div>}
+              {done && (ex[String(c.n)] || c.note) && <p className="animate-fade-in mt-2 flex gap-1.5 border-t border-slate-200/70 pt-2 text-sm leading-relaxed text-slate-700"><BulbMark /><ExText text={ex[String(c.n)] ?? c.note} labels={labels} /></p>}
             </div>
           );
         })}
       </div>
       {done && extra.length > 0 && (
-        <ul className="animate-fade-in mt-3 space-y-1.5" data-choice-extra>{extra.map(([k, t]) => <li key={k} className="flex gap-1.5 rounded-xl border border-amber-200/80 bg-amber-50/70 p-2.5 text-sm"><span>💡</span><span className="min-w-0 flex-1"><b>{k}</b>　<Prose text={t} /></span></li>)}</ul>
+        <ul className="animate-fade-in mt-3 space-y-1.5" data-choice-extra>{extra.map(([k, t]) => <li key={k} className="flex gap-1.5 rounded-xl border border-amber-200/80 bg-amber-50/70 p-2.5 text-sm"><BulbMark /><span className="min-w-0 flex-1"><b>{k}</b>　<Prose text={t} /></span></li>)}</ul>
       )}
-      {done && ex._all && <p className="animate-fade-in mt-3 flex gap-1.5 rounded-xl border border-amber-200/80 bg-amber-50/70 p-3 text-sm leading-relaxed text-slate-800"><span>💡</span><span className="min-w-0 flex-1"><Prose text={ex._all} /></span></p>}
+      {done && ex._all && <p className="animate-fade-in mt-3 flex gap-1.5 rounded-xl border border-amber-200/80 bg-amber-50/70 p-3 text-sm leading-relaxed text-slate-800"><BulbMark /><span className="min-w-0 flex-1"><Prose text={ex._all} /></span></p>}
       {done && <Result ok={picked === p.correctChoice} />}
       {done && <After k={p.id} onNext={onNext} last={last} onRetry={onRetry} endLabel={endLabel} />}
     </>
@@ -439,9 +440,9 @@ function UnsupportedC({ p, ch, onNext, last, onRetry, endLabel }) {
   const [show, setShow] = useState(!!saved?.show);
   return (
     <>
-      <Head p={p} ch={ch} kindLabel="📄 紙のワーク参照" />
+      <Head p={p} ch={ch} kindLabel={<><IcFile /> 紙のワーク参照</>} />
       <div className="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
-        <span className="rounded-full bg-amber-500 px-2.5 py-1 text-xs font-bold text-white">📄 紙のワーク{p.page != null ? ` p.${p.page}` : ''} 参照</span>
+        <span className="rounded-full bg-amber-500 px-2.5 py-1 text-xs font-bold text-white"><IcFile /> 紙のワーク{p.page != null ? ` p.${p.page}` : ''} 参照</span>
         <p className="mt-2 leading-relaxed"><Prose text={p.description} /></p>
       </div>
       {!show ? (

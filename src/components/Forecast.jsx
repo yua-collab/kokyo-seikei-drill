@@ -9,6 +9,7 @@ import {
 import { circ } from '../lib/util.js';
 import { PinBtn, Prose, Seg } from './ui.jsx';
 import { Bar, CountPicker, StageRow } from './Home.jsx';
+import { IcPin } from './icons.jsx';
 
 // 2027直前予想：一覧（forecast）／テーマ詳細（forecast-theme）／時事ケース演習（forecast-case）
 // 配色：時事ケース＝淡いアンバー（枠線・淡い背景・Zapアイコン）／基礎ワーク＝青紫（既存アプリの色分け）。濃い面・強いグラデーションは使わない
@@ -259,7 +260,7 @@ export function ForecastTheme({ themeId }) {
               <span className="shrink-0 text-sm text-slate-600">{tViews.length}セット ›</span>
             </div>
             <div className="mt-2"><Bar t={tT} /></div>
-            <div className="mt-1 text-xs text-slate-600">✓OK {tT.ok}／📌{tT.pin}／✕{tT.wrong}（全{tT.total}設問）</div>
+            <div className="mt-1 text-xs text-slate-600">✓OK {tT.ok}／<IcPin />{tT.pin}／✕{tT.wrong}（全{tT.total}設問）</div>
           </button>
         </div>
 

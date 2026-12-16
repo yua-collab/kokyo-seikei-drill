@@ -249,7 +249,9 @@ export function weakSummary(prog) {
     if (!r) continue;
     const e = byId.get(id) ?? { id, stage: r.stage, item: r.item, ch: r.ch, pin: 0, wrong: 0 };
     delete e.held;
-    if (prog.wrong[k]) e.wrong++; else e.pin++;
+    // ピンと誤答は別々に数える（ピン留め済みの問題を間違えても、ピンの印とピンのボタンが消えないように）
+    if (prog.mark[k] === 'pin') e.pin++;
+    if (prog.wrong[k]) e.wrong++;
     byId.set(id, e);
   }
   const out = { A: [], B: [], C: [], T: [], J: [] };

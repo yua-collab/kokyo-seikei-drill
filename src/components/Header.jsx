@@ -38,8 +38,11 @@ export default function Header({ title, tag, onClearTag, stage, onStage, onWeak,
             <div className="mb-1 flex justify-between text-[11px] font-bold text-slate-500" data-header-progress>
               <span>{progress.prefix}　習得済み {progress.ok}／{progress.total}{progress.unit}（{pct}％）</span>
             </div>
+            {/* バーの長さはアニメーションさせず、最初から正しい割合で出す。
+                （以前は transition で幅を動かしていたため、画面を切り替えた直後に、前の画面の割合から約0.5秒かけて動き、割合を取り違えやすかった。
+                  key に画面ごとの内容を入れて、別の画面になったときは新しいバーとして描画する） */}
             <div className="h-2 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-              <div className="h-full rounded-full bg-gradient-to-r from-indigo-500 via-sky-400 to-emerald-400 transition-all duration-500" style={{ width: `${pct}%` }} />
+              <div key={`${progress.prefix}:${progress.total}`} className="h-full rounded-full bg-gradient-to-r from-indigo-500 via-sky-400 to-emerald-400" style={{ width: `${pct}%` }} />
             </div>
           </div>
         )}

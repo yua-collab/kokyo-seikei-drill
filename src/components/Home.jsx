@@ -4,10 +4,12 @@ import { useProgress } from '../lib/store.jsx';
 import { useNav } from '../lib/nav.js';
 import { ConfirmDialog } from './ui.jsx';
 import { clearAllCAns } from '../lib/cstore.js';
+import { clearAllBState } from '../lib/bstore.js';
 import {
   FORECAST_CASES, FORECAST_CORE_IDS, FORECAST_THEMES, caseTally, forecastTally, INDEX, SUBJECT_TOGGLES, refTitle, STAGES, STAGE_IDS, UNIT_NAME, FILTERS, chapterName, chapterShort, chapters, chaptersOfToggle, entries,
   normKana, searchNotes, searchTerms, tagList, tally, trapCount, trapTally, trapViews, weakCount,
 } from '../lib/data.js';
+import { IcBulb, IcPin, IcScale } from './icons.jsx';
 
 export function Bar({ t }) {
   const w = (n) => `${t.total ? (n / t.total) * 100 : 0}%`;
@@ -36,7 +38,7 @@ export function StageRow({ stage, list, prog, onStart, flat = false }) {
         <span className="shrink-0 text-sm text-slate-600">{countText(stage, list.length)} ›</span>
       </div>
       <div className="mt-2"><Bar t={t} /></div>
-      <div className="mt-1 text-xs text-slate-600">✓OK {t.ok}／📌{t.pin}／✕{t.wrong}（全{t.total}{UNIT_NAME[stage]}）</div>
+      <div className="mt-1 text-xs text-slate-600">✓OK {t.ok}／<IcPin />{t.pin}／✕{t.wrong}（全{t.total}{UNIT_NAME[stage]}）</div>
     </button>
   );
 }
@@ -219,7 +221,7 @@ export default function Home({ open, setOpen, filter, setFilter }) {
         {views.length > 0 && (
           <button type="button" onClick={() => openTrap(null, { subject: open ?? '全部' })}
             className="row-span-2 flex items-center justify-between gap-2 rounded-2xl border-2 border-indigo-200 bg-white px-3 py-2 text-left active:bg-indigo-50">
-            <span className="min-w-0"><span className="block text-sm font-bold text-indigo-700" data-trap-scope>⚖ {open ? `${open}のひっかけ対比` : 'ひっかけ対比'}</span>
+            <span className="min-w-0"><span className="block text-sm font-bold text-indigo-700" data-trap-scope><IcScale className="mr-1" />{open ? `${open}のひっかけ対比` : 'ひっかけ対比'}</span>
               <span className="text-xs text-slate-500"><span className="whitespace-nowrap">{views.length}セット</span>・<span className="whitespace-nowrap">設問{trapCount(views)}</span>・<span className="whitespace-nowrap">正解{tt.ok}</span></span></span>
             <span className="shrink-0 text-indigo-500">›</span>
           </button>
@@ -282,7 +284,7 @@ export default function Home({ open, setOpen, filter, setFilter }) {
         )}
         {q && foundNotes.length > 0 && (
           <div className="mt-2" data-search-notes>
-            <h3 className="mb-1 px-1 text-[11px] font-bold text-slate-400">知識シート（💡）{foundNotes.length}件</h3>
+            <h3 className="mb-1 px-1 text-[11px] font-bold text-slate-400">知識シート（<IcBulb />）{foundNotes.length}件</h3>
             <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl bg-white ring-1 ring-slate-200">
               {foundNotes.map((r) => (
                 <li key={r.id}>
@@ -311,7 +313,7 @@ export default function Home({ open, setOpen, filter, setFilter }) {
       {confirmReset && (
         <ConfirmDialog danger title="本当にリセットしますか？" body="要復習ピン・誤答・習得済み（✓OK）の記録と、STAGE C で選んだ答えをすべて消します。元に戻せません。"
           confirmLabel="リセットする" onCancel={() => setConfirmReset(false)}
-          onConfirm={() => { prog.reset(); clearAllCAns(); setConfirmReset(false); }} />
+          onConfirm={() => { prog.reset(); clearAllCAns(); clearAllBState(); setConfirmReset(false); }} />
       )}
     </main>
   );

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight, ChevronLeft, Lightbulb, Pin, RotateCcw, Sparkles, HelpCircle } from 'lucide-react';
 import { useProgress } from '../lib/store.jsx';
+import { clearBState, getBState, setBState } from '../lib/bstore.js';
 import { useNav } from '../lib/nav.js';
 import {
   blanksOf, bLabel, cLabel, chapterShort, dummiesFor, dummyHotIds, dummySource, dummyTitle, isMastered, noteIdsForText, unitKeys, walk,
@@ -10,6 +11,7 @@ import { Empty, ExplainBox, NoteBtn, Pills, Prose, QLabel, ReviewFlags, Seg, Shu
 import { Rich, RichCtx } from './rich.jsx';
 import { Figure } from './Figures.jsx';
 import { ProblemCtx, UnderlineQuotes } from './Quote.jsx';
+import { IcFlame, IcNg, IcOk, IcPin } from './icons.jsx';
 
 // ---------------------------------------------------------------------------
 // 解説（explanations / memos）を、対応する空欄・設問に割り当てる。1件ずつ、そのすぐ下に出すため
@@ -73,7 +75,7 @@ function Cap({ b, text, mode, state, active, shaking, pinned, free, hasExp, expS
             data-blank-kind={free ? 'free' : 'choice'}
             className={`inline-flex min-h-9 min-w-0 max-w-full items-center justify-center gap-1 px-2.5 py-0.5 text-left text-[15px] font-bold leading-snug transition-all ${free ? 'rounded-[3px]' : 'rounded-full'} ${cls}`}>
             {showAnswer ? (
-              <span>{pinned && '📌 '}{state === 'ok' && inPlace && '✓ '}{pre}{text ?? '（解答なし）'}</span>
+              <span>{pinned && <IcPin className="mr-1" />}{state === 'ok' && inPlace && '✓ '}{pre}{text ?? '（解答なし）'}</span>
             ) : (
               <span className="flex items-center gap-1">
                 {(l || pre || b.hint) && <span className="text-[11px] opacity-75">{pre}{l}{b.hint ? `${l || pre ? ' ' : ''}${b.hint}` : ''}</span>}
@@ -230,8 +232,8 @@ function ChoiceQ({ p, ch, q, k, ex, onJudged }) {
           const isBad = bad.has(key);
           let cls = on ? 'border-indigo-500 bg-indigo-50 text-indigo-900' : 'border-slate-200 bg-slate-50 text-slate-700 active:bg-slate-100';
           let tag = null;
-          if (done && isAns) { cls = 'border-emerald-400 bg-emerald-50 text-emerald-800'; tag = peeked ? '正解' : '⭕ 正解！'; }
-          else if (isBad) { cls = 'border-rose-400 bg-rose-50 text-rose-800'; tag = '❌ 不正解'; }
+          if (done && isAns) { cls = 'border-emerald-400 bg-emerald-50 text-emerald-800'; tag = peeked ? '正解' : <><IcOk /> 正解！</>; }
+          else if (isBad) { cls = 'border-rose-400 bg-rose-50 text-rose-800'; tag = <><IcNg /> 不正解</>; }
           else if (done) cls = 'border-slate-200 bg-white text-slate-400';
           const nids = done && !multi ? noteIdsForText(text, ch, p.id) : [];
           return (
@@ -249,13 +251,13 @@ function ChoiceQ({ p, ch, q, k, ex, onJudged }) {
       {multi && !done && (
         <button type="button" disabled={!sel.length} onClick={check} className={`mt-3 min-h-12 w-full rounded-xl bg-indigo-600 text-sm font-bold text-white transition-all disabled:opacity-40 ${shake === 'multi' ? 'animate-shake' : ''}`}>答え合わせ</button>
       )}
-      {multi && !done && tries > 0 && <p className="mt-2 text-center text-sm font-bold text-rose-600">❌ 組み合わせが違います。もう一度選び直せます</p>}
+      {multi && !done && tries > 0 && <p className="mt-2 text-center text-sm font-bold text-rose-600"><IcNg /> 組み合わせが違います。もう一度選び直せます</p>}
       {!done && (
         <button type="button" onClick={peek} data-peek className="mt-3 min-h-12 w-full rounded-xl border border-slate-300 bg-slate-100 px-3 py-2 text-sm font-bold text-slate-700 active:bg-slate-200">わからないので答えを見る</button>
       )}
       {done && (
         <div className="animate-fade-in mt-2 space-y-1.5">
-          <p className={`text-sm font-bold ${peeked ? 'text-slate-600' : 'text-emerald-700'}`}>{peeked ? `答えを見ました：${want.join('、') || '（解答なし）'}` : '⭕ 正解！'}</p>
+          <p className={`text-sm font-bold ${peeked ? 'text-slate-600' : 'text-emerald-700'}`}>{peeked ? `答えを見ました：${want.join('、') || '（解答なし）'}` : <><IcOk /> 正解！</>}</p>
           <ExplainBox items={ex} />
         </div>
       )}
@@ -296,7 +298,7 @@ function DummyPanel({ p, ch }) {
                 <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-500">{dummySource(d, p)}</span>
                   <span className="text-sm font-bold text-slate-800">{dummyTitle(d) || 'ダミー'}</span>
-                  {hot.map((id) => <span key={id} className="shrink-0 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-extrabold text-rose-700">🔥 {cLabel(ch.stageC.find((x) => x.id === id) ?? { section: '?', no: '?' })}で出題あり</span>)}
+                  {hot.map((id) => <span key={id} className="shrink-0 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-extrabold text-rose-700"><IcFlame className="mr-0.5" />{cLabel(ch.stageC.find((x) => x.id === id) ?? { section: '?', no: '?' })}で出題あり</span>)}
                 </span>
                 <ChevronRight className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${isOpen ? 'rotate-90' : ''}`} />
               </button>
@@ -306,7 +308,7 @@ function DummyPanel({ p, ch }) {
                   {d.origin === 'ai' && <p className="mt-1 text-[11px] text-slate-400">※ 冊子に解説が無いため、一般知識で補った説明です</p>}
                   {hot.map((id) => (
                     <button key={id} type="button" onClick={() => jump(id)} className="mt-2 mr-2 inline-flex min-h-9 items-center gap-1 rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm active:bg-rose-700">
-                      🔥 {cLabel(ch.stageC.find((x) => x.id === id) ?? { section: '?', no: '?' })}で出題あり<ChevronRight className="h-3.5 w-3.5" />
+                      <IcFlame className="mr-0.5" />{cLabel(ch.stageC.find((x) => x.id === id) ?? { section: '?', no: '?' })}で出題あり<ChevronRight className="h-3.5 w-3.5" />
                     </button>
                   ))}
                 </div>
@@ -324,6 +326,17 @@ function DummyPanel({ p, ch }) {
 // ---------------------------------------------------------------------------
 const initialState = { solved: {}, open: {}, shOk: {}, exp: {}, where: {}, active: null };
 
+// 保存してあった画面の状態を開き直すときの下ごしらえ。
+//   ・選択中の空欄（active）は引き継がない
+//   ・赤シートの「OK」の印は、進捗の記録（習得済み）と合っているものだけ引き継ぐ
+//     （進捗のリセット・まちがい消去・ピン留めで習得済みが外れていたら、OK の印も外す。空欄は開いたまま）
+const restoreB = (saved, p, prog) => {
+  if (!saved) return initialState;
+  const isOk = (id) => prog.mark[`${p.id}#${id}`] === 'ok' && !prog.wrong[`${p.id}#${id}`];
+  const shOk = Object.fromEntries(Object.entries(saved.shOk ?? {}).map(([id, v]) => [id, !!v && isOk(id)]));
+  return { ...initialState, ...saved, shOk, active: null };
+};
+
 // 語群（選択肢）のある空欄か。無ければ「タップした瞬間にその場へ答えを出す」空欄になる
 const chipsOf = (p, b) => {
   const pool = getPool(p.pools, b.pool);
@@ -336,7 +349,7 @@ function ProblemB({ p, ch, mode, filter, saved, onSave, onPrev, onNext, onEnd, b
   // 「人物名だけ」のときは、人物名の空欄だけを出題する。ほかの空欄は答えを表示した状態にする
   const blanks = useMemo(() => (personOnly ? blanksOf(p).filter((x) => x.cat === 'person') : blanksOf(p)), [p, personOnly]);
   const expl = useMemo(() => resolveExplanations(p), [p]);
-  const [st, setSt] = useState(saved ?? initialState);
+  const [st, setSt] = useState(() => restoreB(saved, p, prog));
   const [shake, setShake] = useState(null);
   const [badChips, setBadChips] = useState({}); // 空欄ごとに、まちがえて選んだ語群チップ（正解は表示しない）
   // 設問ごとの判定済みか（設問に紐づかない「この問題の解説」を、全設問の判定後に出すため）
@@ -483,7 +496,7 @@ function ProblemB({ p, ch, mode, filter, saved, onSave, onPrev, onNext, onEnd, b
             ? (anyChips && anyPlace ? '丸い空欄は、タップして下の語群から選びます。四角い点線の空欄は、1タップで答え → もう1タップでOK（間違えたときは「✗違った」）。'
               : anyPlace ? '四角い点線の空欄は、1タップでその場に答え → もう1タップでOK。間違えたときは「✗違った」を押します。'
                 : '空欄をタップ → 下の語群から選びます。正解すると次の空欄へ自動で進みます。')
-            : '空欄を1タップで答えを表示 → もう1タップでOK（もう一度で取り消し）。開いた空欄の 📌 で要復習にできます。'}
+            : <>空欄を1タップで答えを表示 → もう1タップでOK（もう一度で取り消し）。開いた空欄の <IcPin className="text-amber-600" /> で要復習にできます。</>}
         </p>
       )}
 
@@ -518,7 +531,7 @@ function ProblemB({ p, ch, mode, filter, saved, onSave, onPrev, onNext, onEnd, b
             </span>
             <button type="button" onClick={() => patch(() => ({ active: null }))} className="min-h-9 px-2 text-sm font-semibold text-slate-400 active:text-slate-600">閉じる</button>
           </div>
-          {(badChips[ab.id]?.length ?? 0) > 0 && <p className="mb-2 text-sm font-bold text-rose-600" data-chip-wrong>❌ 違います（要復習に入りました）。もう一度選べます</p>}
+          {(badChips[ab.id]?.length ?? 0) > 0 && <p className="mb-2 text-sm font-bold text-rose-600" data-chip-wrong><IcNg /> 違います（要復習に入りました）。もう一度選べます</p>}
           <div className="flex flex-wrap gap-2">
             {chips.map((c, ci) => (badChips[ab.id]?.includes(c)
               ? <button key={`${c}:${ci}`} type="button" disabled data-chip-bad aria-label={`${c}（不正解）`} className="min-h-11 rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-sm font-bold text-rose-400 line-through">✕ {c}</button>
@@ -536,15 +549,17 @@ function ProblemB({ p, ch, mode, filter, saved, onSave, onPrev, onNext, onEnd, b
 }
 
 // ---------------------------------------------------------------------------
-// 問題ごとの画面の状態（ステージを切り替えて戻ってきても、解いた空欄の表示が残る）
-const SAVED_B = { current: {} };
+// 問題ごとの画面の状態（ステージを切り替えて戻ってきても、解いた空欄の表示が残る）は lib/bstore.js に保存する。
+// 再読み込みしても、ホームから「すぐ演習に戻る」で開き直しても残る
 // 要復習・タグから開いたときは、前に解いた画面の状態（解いた空欄の表示）を捨てて、未回答の状態で開く
-export const resetSavedB = (id) => { delete SAVED_B.current[id]; };
+export const resetSavedB = (id) => clearBState(id);
 
-export default function StageB({ filter, list, activeId, setActiveId, shuffled, onShuffle, onUnshuffle, local, onBatchEnd, batchSize }) {
+// bMode / setBMode … モード（演習／赤シート）は App が持ち、位置の保存（kokyo-position-v1）に入れて、開き直しても引き継ぐ
+export default function StageB({ filter, list, activeId, setActiveId, shuffled, onShuffle, onUnshuffle, local, onBatchEnd, batchSize, bMode, setBMode }) {
   const prog = useProgress();
-  const [mode, setMode] = useState('quiz'); // 'quiz'（演習）| 'sheet'（さらう）
-  const saved = SAVED_B;
+  const [localMode, setLocalMode] = useState('quiz'); // 'quiz'（演習）| 'sheet'（さらう）。App から渡されないときだけ使う
+  const mode = bMode ?? localMode;
+  const setMode = setBMode ?? setLocalMode;
   if (!list.length) return <Empty message="STAGE B に表示できる問題がありません（要復習フィルタや絞り込みを確認してください）。" />;
   const idx = Math.max(0, list.findIndex((e) => e.item.id === activeId));
   const { item, ch } = list[idx];
@@ -566,7 +581,7 @@ export default function StageB({ filter, list, activeId, setActiveId, shuffled, 
       <div className="mb-3">
         <Seg label="モード" value={mode} set={setMode} items={[['quiz', '演習（選択）'], ['sheet', '赤シート', null, 'text-rose-600']]} />
       </div>
-      <ProblemB key={item.id} p={item} ch={ch} mode={mode} filter={filter} saved={saved.current[item.id]} onSave={(s) => { saved.current[item.id] = s; }}
+      <ProblemB key={item.id} p={item} ch={ch} mode={mode} filter={filter} saved={getBState(item.id)} onSave={(s) => setBState(item.id, s)}
         onPrev={() => go(-1)} onNext={() => go(1)} onEnd={onBatchEnd} batchSize={batchSize} hasPrev={idx > 0} hasNext={idx < list.length - 1} />
     </div>
   );

@@ -1,5 +1,5 @@
 import { Fragment, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Lightbulb, Pin, Shuffle, Undo2 } from 'lucide-react';
+import { AlertTriangle, FileText, Lightbulb, Pin, Shuffle, StickyNote, Undo2 } from 'lucide-react';
 import { useNav } from '../lib/nav.js';
 import { sentencesOf } from '../lib/segments.js';
 import { UnderlineQuotes } from './Quote.jsx';
@@ -130,7 +130,7 @@ export function Pills({ items, activeId, onPick, flush = false }) {
               {t.done && <span className={activeId === t.id ? 'text-emerald-300' : 'text-emerald-600'} aria-label="解き終わり">✓</span>}
               {t.label}
               {t.sub && <span className={`max-w-[6.5em] truncate text-[10px] font-medium ${activeId === t.id ? 'text-indigo-200' : 'text-slate-400'}`}>{t.sub}</span>}
-              {t.paper && <span title="図は紙のワーク参照" aria-label="図は紙のワーク参照">📄</span>}
+              {t.paper && <span title="図は紙のワーク参照" aria-label="図は紙のワーク参照"><FileText className="h-3.5 w-3.5" aria-hidden /></span>}
             </button>
           </Fragment>
         );
@@ -229,7 +229,7 @@ export function ReviewFlags({ review }) {
   }
   return (
     <details className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">
-      <summary className="min-h-8 cursor-pointer leading-8">⚠ 要確認（{shown.length}）</summary>
+      <summary className="min-h-8 cursor-pointer leading-8"><AlertTriangle className="mr-1 inline-block h-3.5 w-3.5 align-[-0.2em]" aria-hidden />要確認（{shown.length}）</summary>
       <ul className="mt-1 space-y-1">{shown.map((t, i) => <li key={i}>{t}</li>)}</ul>
     </details>
   );
@@ -255,7 +255,7 @@ export function ExplainBox({ items, footer }) {
       {(items ?? []).map((e, i) => (
         <div key={i} className={i ? 'mt-1.5' : ''}>
           <p className="flex gap-1.5">
-            <span className="shrink-0">{e.kind === 'memo' ? '📝' : '💡'}</span>
+            <span className="mt-[3px] shrink-0">{e.kind === 'memo' ? <StickyNote className="block h-4 w-4 text-slate-500" aria-hidden /> : <Lightbulb className="block h-4 w-4 text-amber-500" aria-hidden />}</span>
             <Prose text={e.text} className="min-w-0" />
           </p>
           <UnderlineQuotes text={e.text} className="ml-6 mt-1.5" />
