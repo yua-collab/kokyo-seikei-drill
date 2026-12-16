@@ -466,6 +466,7 @@ function ProblemB({ p, ch, mode, filter, saved, onSave, onPrev, onNext, onEnd, b
   const allPinned = units.length > 0 && units.every((u) => prog.mark[u] === 'pin');
   const anyPin = units.some((u) => prog.mark[u] === 'pin');
   const done = isMastered('B', p, prog);
+  const okCount = units.filter((u) => prog.mark[u] === 'ok' && !prog.wrong[u]).length;
   const chips = ab ? chipsOf(p, ab) : null;
   // 語群のうち、ほかの空欄の答えとしてすでに使った語句（まだ解いていない空欄の答えでもあるものは、使用済みにしない）
   const usedChips = useMemo(() => {
@@ -483,6 +484,8 @@ function ProblemB({ p, ch, mode, filter, saved, onSave, onPrev, onNext, onEnd, b
         <div>
           <h2 className="text-lg font-extrabold leading-snug text-slate-900">{bLabel(p)}　{p.title}</h2>
           {p.page != null && <div className="text-xs text-slate-400">ワーク p.{p.page}</div>}
+          {done ? <p className="text-xs font-bold text-emerald-700" data-b-status="ok">✓ 習得済み</p>
+            : okCount > 0 && <p className="text-xs font-bold text-amber-700" data-b-status="partial">途中（{okCount}／{units.length}）</p>}
         </div>
         <div className="flex items-center gap-1.5">
           <button type="button" onClick={reset} aria-label="この問題をやり直す" title="やり直す" className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200 bg-white text-slate-500 active:bg-slate-50"><RotateCcw className="h-4 w-4" /></button>

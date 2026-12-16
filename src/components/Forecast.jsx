@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { safeWhy, firstSentence, LATER } from '../lib/leak.js';
 import { Check, ChevronLeft, ChevronRight, Circle, Dices, Lightbulb, Link2, Scale, Table2, X, Zap } from 'lucide-react';
 import { useProgress } from '../lib/store.jsx';
 import { useNav } from '../lib/nav.js';
@@ -536,7 +537,9 @@ function SortPrompt({ c, p, i, ps, onPick }) {
   );
 }
 
-// 分類の箱。解いた設問が、文のままその分類の箱に入る。文をタップすると、下に全文と解説を出す
+// 分類の箱。解いた設問は、要点だけがその分類の箱に入る。タップすると、下に全文と解説を出す
+// 下に出している1問は「下に表示中」にして、同じ文を2か所に並べない
+const unsolvedCols = (c, pm) => c.prompts.filter((_, n) => !pm[n]?.solved).map((p) => p.ans);
 function SortBoard({ c, pm, shown, onShow }) {
   return (
     <div className="mb-3 grid grid-cols-2 gap-2" data-forecast-board>
@@ -551,11 +554,12 @@ function SortBoard({ c, pm, shown, onShow }) {
                 <li key={i} className="animate-fade-in">
                   <button type="button" data-forecast-placed={i} aria-pressed={i === shown} onClick={() => onShow(i)}
                     className={`block w-full rounded-lg border bg-white p-1.5 text-left text-xs font-medium leading-snug text-slate-800 ${i === shown ? 'border-indigo-500 ring-2 ring-indigo-200' : missed ? 'border-rose-300' : 'border-slate-200'}`}>
-                    <span className="line-clamp-5 break-words">
+                    <span className="break-words">
                       {missed
                         ? <span className="mr-0.5 inline-block align-[-2px] text-rose-600"><NgMark className="h-3.5 w-3.5" /><span className="sr-only">最初の答えは不正解</span></span>
                         : <span className="mr-0.5 inline-block align-[-2px] text-emerald-600"><OkMark className="h-3 w-3" /><span className="sr-only">正解</span></span>}
-                      {p.q}
+                      {i === shown ? <span className="text-indigo-700">下に表示中</span>
+                        : <Prose text={firstSentence(safeWhy(p.why, p.ans, unsolvedCols(c, pm)).text) || LATER} />}
                     </span>
                   </button>
                 </li>
@@ -569,7 +573,8 @@ function SortBoard({ c, pm, shown, onShow }) {
 }
 
 // 箱に入れた1問の全文と解説（同時に出すのは1問だけ）
-function SortDetail({ c, p, i }) {
+function SortDetail({ c, p, i, hidden }) {
+  const why = safeWhy(p.why, p.ans, hidden);
   const prog = useProgress();
   const k = `${c.id}#${i}`;
   const pinned = prog.mark[k] === 'pin';
@@ -579,7 +584,8 @@ function SortDetail({ c, p, i }) {
         <p className="text-sm font-bold leading-relaxed text-slate-800"><span className="mr-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-xs">{p.ans}</span><Prose text={p.q} /></p>
         <PinBtn small on={pinned} onClick={() => prog.pin(k, !pinned)} />
       </div>
-      {p.why && <ExplainBox items={[{ text: p.why }]} />}
+      {why.text && <ExplainBox items={[{ text: why.text }]} />}
+      {why.cut && <p className="mt-1 text-xs text-slate-500">{why.text ? '解説の続きは全問終了後に表示します' : LATER}</p>}
     </div>
   );
 }
@@ -616,7 +622,7 @@ function SortCase({ c, theme, nav }) {
       <h3 className="mb-1 text-sm font-extrabold text-slate-500">{c.title}</h3>
       <p className="mb-3 px-0.5 text-sm text-slate-700"><Prose text={c.lead} /></p>
       <SortBoard c={c} pm={pm} shown={shown} onShow={setPicked} />
-      {shown != null && <SortDetail c={c} p={c.prompts[shown]} i={shown} />}
+      {shown != null && <SortDetail c={c} p={c.prompts[shown]} i={shown} hidden={unsolvedCols(c, pm)} />}
       {!allDone && (
         <>
           <p className="mb-1.5 px-0.5 text-xs font-bold text-slate-500" data-forecast-rest>次の問い（残り{rest.length}問）</p>
@@ -692,7 +698,7 @@ export function ForecastCase({ scope, activeId, setActiveId, onBack }) {
       <div className="mt-6 grid grid-cols-2 gap-2" data-forecast-case-nav>
         <button type="button" disabled={i === 0} onClick={() => go(-1)} className="flex min-h-12 items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white text-sm font-bold text-slate-700 active:bg-slate-50 disabled:opacity-30"><ChevronLeft className="h-4 w-4" />前のケース</button>
         {answered ? null : last
-          ? <button type="button" data-forecast-finish onClick={onBack} className="flex min-h-12 items-center justify-center gap-1 rounded-xl bg-emerald-600 text-sm font-bold text-white active:scale-95"><Check className="h-4 w-4" aria-hidden />完了して戻る</button>
+          ? <button type="button" data-forecast-finish disabled className="flex min-h-12 items-center justify-center gap-1 rounded-xl bg-slate-200 text-sm font-bold text-slate-400"><Check className="h-4 w-4" aria-hidden />完了して戻る</button>
           : <button type="button" data-forecast-next onClick={() => go(1)} className="flex min-h-12 items-center justify-center gap-1 rounded-xl bg-indigo-600 text-sm font-bold text-white active:scale-95">次のケース<ChevronRight className="h-4 w-4" /></button>}
       </div>
     </div>

@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Scale, Search } from 'lucide-react';
 import { useProgress } from '../lib/store.jsx';
+import { safeWhy, firstSentence, LATER } from '../lib/leak.js';
 import { useNav } from '../lib/nav.js';
 import { INDEX, normKana, chapters, chapterName, chapterShort, cLabel, refTitle, subjectOf, trapViews } from '../lib/data.js';
 import { AfterRow, ExplainBox, PinBtn, Prose } from './ui.jsx';
@@ -38,6 +39,8 @@ function Prompt({ t, p, st, hint, onPick }) {
     onPick(it, ok);
   };
   const pinned = prog.mark[k] === 'pin';
+  // 誤答時の要点は、ほかの分類名に触れる文を外してから、この問いの答えを伏せる
+  const tip = safeWhy(p.why, p.answer, t.items).text;
   return (
     <div className="animate-fade-in rounded-2xl border border-slate-200 bg-white p-3" data-trap-prompt={p.idx}>
       <div className="mb-3 flex items-start justify-between gap-2">
@@ -57,7 +60,7 @@ function Prompt({ t, p, st, hint, onPick }) {
       {tries > 0 && !solved && (
         <div className="animate-fade-in mt-2 space-y-2">
           <p className="text-sm font-bold text-rose-600"><IcNg /> 違います。もう一度選べます</p>
-          {hint && p.why && <div className="rounded-xl border border-amber-200/80 bg-amber-50/70 p-2.5 text-sm leading-relaxed text-slate-800" data-trap-why-wrong><span className="mr-1 font-bold">対比の要点（答えは伏せています）：</span><Prose text={maskAnswer(p.why, p.answer)} /></div>}
+          {hint && tip && <div className="rounded-xl border border-amber-200/80 bg-amber-50/70 p-2.5 text-sm leading-relaxed text-slate-800" data-trap-why-wrong><span className="mr-1 font-bold">対比の要点（答えは伏せています）：</span><Prose text={maskAnswer(tip, p.answer)} /></div>}
         </div>
       )}
     </div>
@@ -65,7 +68,7 @@ function Prompt({ t, p, st, hint, onPick }) {
 }
 
 // 分類の箱。解答した設問が、その分類の箱に入る。箱の中の設問をタップすると、下に全文と解説を出す
-function Board({ t, stOf, shownKey, onShow }) {
+function Board({ t, stOf, hidden, shownKey, onShow }) {
   return (
     <div className={`mb-3 grid gap-2 ${t.items.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`} data-trap-board>
       {t.items.map((it, j) => (
@@ -78,9 +81,9 @@ function Board({ t, stOf, shownKey, onShow }) {
                 <li key={p.key} className="animate-fade-in">
                   <button type="button" data-trap-placed={p.idx} aria-pressed={p.key === shownKey} onClick={() => onShow(p.key)}
                     className={`block w-full rounded-lg border bg-white p-1.5 text-left text-xs font-medium leading-snug text-slate-800 ${p.key === shownKey ? 'border-indigo-500 ring-2 ring-indigo-200' : missed ? 'border-rose-300' : 'border-slate-200'}`}>
-                    <span className="line-clamp-5 break-words">
+                    <span className="break-words">
                       {missed && <span className="mr-0.5 text-rose-600"><IcNg /><span className="sr-only">最初の答えは不正解</span></span>}
-                      {p.q}
+                      <Prose text={firstSentence(safeWhy(p.why, p.answer, hidden).text) || LATER} />
                     </span>
                   </button>
                 </li>
@@ -94,7 +97,8 @@ function Board({ t, stOf, shownKey, onShow }) {
 }
 
 // 解いた1問の全文と解説（同時に出すのは1問だけ）
-function Detail({ p, correct = false }) {
+function Detail({ p, hidden, correct = false }) {
+  const why = safeWhy(p.why, p.answer, hidden);
   const gap = correct ? '' : 'mb-3';
   const prog = useProgress();
   const pinned = prog.mark[p.key] === 'pin';
@@ -104,7 +108,8 @@ function Detail({ p, correct = false }) {
         <p className="text-sm font-bold leading-relaxed text-slate-800">{correct && <span className="mr-1 text-emerald-700"><IcOk /> 正解</span>}<span className="mr-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-xs">{p.answer}</span><Prose text={p.q} /></p>
         <PinBtn small on={pinned} onClick={() => prog.pin(p.key, !pinned)} />
       </div>
-      {p.why && <ExplainBox items={[{ text: p.why }]} />}
+      {why.text && <ExplainBox items={[{ text: why.text }]} />}
+      {why.cut && <p className="mt-1 text-xs text-slate-500" data-trap-later>{why.text ? '解説の続きは全問終了後に表示します' : LATER}</p>}
     </div>
   );
 }
@@ -193,6 +198,7 @@ export default function Trap({ setId, onPick, tf, setTf, origin, onBack, focus =
   const inList = picked?.at === 'list' && solvedList.some((p) => p.key === picked.key) ? picked.key : null;
   const shown = inList ? null : solvedList.find((p) => p.key === picked?.key) ?? solvedList.at(-1);
   const allSolved = !rest.length;
+  const hidden = [...new Set(rest.map((p) => p.answer))]; // まだ解いていない問いの答え
   // 要復習の一覧から開いたときは、その設問を先頭に出す
   const ordered = [...t.prompts].sort((a, b) => (b.q === focus) - (a.q === focus));
   const isLast = idx === views.length - 1;
@@ -300,15 +306,15 @@ export default function Trap({ setId, onPick, tf, setTf, origin, onBack, focus =
         ))}
       </p>
       <p className="mb-2 px-0.5 text-xs text-slate-500">どの問いからでも、当てはまる分類をタップ。解いた問いは箱に入ります。</p>
-      <Board t={t} stOf={stOf} shownKey={inList ?? shown?.key} onShow={(key) => setPicked({ key, at: 'board' })} />
-      {shown && <Detail p={shown} />}
+      <Board t={t} stOf={stOf} hidden={hidden} shownKey={inList ?? shown?.key} onShow={(key) => setPicked({ key, at: 'board' })} />
+      {shown && <Detail p={shown} hidden={hidden} />}
       {!allSolved && <p className="mb-1.5 px-0.5 text-xs font-bold text-slate-500" data-trap-rest>残り{rest.length}問</p>}
       <div className="space-y-2">
         {ordered.map((p) => {
           if (stOf(p).solved && p.key !== inList) return null;
           return (
             <div key={p.key} data-trap-slot={p.key}>
-              {p.key === inList ? <Detail p={p} correct /> : <Prompt t={t} p={p} st={answers[p.key]} hint={p.key === hintKey} onPick={(it, ok) => pickAnswer(p, it, ok)} />}
+              {p.key === inList ? <Detail p={p} hidden={hidden} correct /> : <Prompt t={t} p={p} st={answers[p.key]} hint={p.key === hintKey} onPick={(it, ok) => pickAnswer(p, it, ok)} />}
             </div>
           );
         })}
