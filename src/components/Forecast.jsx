@@ -512,7 +512,7 @@ const TONE = [
 
 // 習得の条件：設問ごとに「その場で最初に選んだ答えが正解」のときだけ習得済み（✓OK）。まちがえたあとの選び直しは習得に数えない。
 //   習得にしたいときは、全部仕分けたあとの「解き直す」で最初の状態に戻し、1回で正解する
-function SortPrompt({ c, cols, p, i, ps, onPick }) {
+function SortPrompt({ c, cols, p, i, no, ps, onPick }) {
   const prog = useProgress();
   const [shake, setShake] = useState(null);
   const k = `${c.id}#${i}`;
@@ -521,7 +521,7 @@ function SortPrompt({ c, cols, p, i, ps, onPick }) {
   return (
     <div className="animate-fade-in rounded-2xl border border-slate-200 bg-white p-3" data-forecast-prompt={i}>
       <div className="mb-3 flex items-start justify-between gap-2">
-        <p className="text-base font-bold leading-relaxed text-slate-800"><Prose text={p.q} /></p>
+        <p className="text-base font-bold leading-relaxed text-slate-800"><span className="mr-1.5 text-indigo-600" data-forecast-no>問{no}</span><Prose text={p.q} /></p>
         <PinBtn small on={pinned} onClick={() => prog.pin(k, !pinned)} />
       </div>
       <div className="flex flex-wrap gap-2">
@@ -537,10 +537,9 @@ function SortPrompt({ c, cols, p, i, ps, onPick }) {
   );
 }
 
-// 分類の箱。解いた設問は、要点だけがその分類の箱に入る。タップすると、下に全文と解説を出す
-// 下に出している1問は「下に表示中」にして、同じ文を2か所に並べない
+// 分類の箱。解いた設問は、要点がその分類の箱に入る。タップすると、下に残っている問題文と解説の位置へ移動する
 const unsolvedCols = (c, pm) => c.prompts.filter((_, n) => !pm[n]?.solved).map((p) => p.ans);
-function SortBoard({ c, cols, order, pm, shown, onShow }) {
+function SortBoard({ c, cols, order, pm, onShow }) {
   return (
     <div className="mb-3 grid grid-cols-2 gap-2" data-forecast-board>
       {cols.map((col, j) => (
@@ -553,14 +552,14 @@ function SortBoard({ c, cols, order, pm, shown, onShow }) {
               const missed = pm[i].tries > 0;
               return (
                 <li key={i} className="animate-fade-in">
-                  <button type="button" data-forecast-placed={i} aria-pressed={i === shown} onClick={() => onShow(i)}
-                    className={`block w-full rounded-lg border bg-white p-1.5 text-left text-xs font-medium leading-snug text-slate-800 ${i === shown ? 'border-indigo-500 ring-2 ring-indigo-200' : missed ? 'border-rose-300' : 'border-slate-200'}`}>
+                  <button type="button" data-forecast-placed={i} onClick={() => onShow(i)}
+                    className={`block w-full rounded-lg border bg-white p-1.5 text-left text-xs font-medium leading-snug text-slate-800 ${missed ? 'border-rose-300' : 'border-slate-200'}`}>
                     <span className="break-words">
                       {missed
                         ? <span className="mr-0.5 inline-block align-[-2px] text-rose-600"><NgMark className="h-3.5 w-3.5" /><span className="sr-only">最初の答えは不正解</span></span>
                         : <span className="mr-0.5 inline-block align-[-2px] text-emerald-600"><OkMark className="h-3 w-3" /><span className="sr-only">正解</span></span>}
-                      {i === shown ? <span className="text-indigo-700">下に表示中</span>
-                        : <Prose text={firstSentence(safeWhy(p.why, p.ans, unsolvedCols(c, pm)).text) || LATER} />}
+                      <span className="mr-1 font-extrabold text-indigo-600">問{order.indexOf(i) + 1}</span>
+                      <Prose text={firstSentence(safeWhy(p.why, p.ans, unsolvedCols(c, pm)).text) || LATER} />
                     </span>
                   </button>
                 </li>
@@ -573,16 +572,16 @@ function SortBoard({ c, cols, order, pm, shown, onShow }) {
   );
 }
 
-// 箱に入れた1問の全文と解説（同時に出すのは1問だけ）
-function SortDetail({ c, p, i, hidden, correct = false }) {
+// 解いた設問の問題文と解説。答えた位置にそのまま残す
+function SortDetail({ c, p, i, no, hidden }) {
   const why = safeWhy(p.why, p.ans, hidden);
   const prog = useProgress();
   const k = `${c.id}#${i}`;
   const pinned = prog.mark[k] === 'pin';
   return (
-    <div className={`animate-fade-in ${correct ? '' : 'mb-3'} rounded-2xl border border-indigo-200 bg-white p-3`} data-forecast-detail={i}>
+    <div className="animate-fade-in rounded-2xl border border-indigo-200 bg-white p-3" data-forecast-detail={i}>
       <div className="flex items-start justify-between gap-2">
-        <p className="text-sm font-bold leading-relaxed text-slate-800">{correct && <span className="mr-1 inline-flex items-center gap-0.5 align-[-2px] text-emerald-700"><OkMark className="h-3.5 w-3.5" />正解</span>}<span className="mr-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-xs">{p.ans}</span><Prose text={p.q} /></p>
+        <p className="text-sm font-bold leading-relaxed text-slate-800"><span className="mr-1.5 text-indigo-600" data-forecast-no>問{no}</span><span className="mr-1 inline-flex items-center gap-0.5 align-[-2px] text-emerald-700"><OkMark className="h-3.5 w-3.5" />正解</span><span className="mr-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-xs">{p.ans}</span><Prose text={p.q} /></p>
         <PinBtn small on={pinned} onClick={() => prog.pin(k, !pinned)} />
       </div>
       {why.text && <ExplainBox items={[{ text: why.text }]} />}
@@ -604,9 +603,8 @@ function SortCase({ c, theme, nav }) {
   const prog = useProgress();
   const [st, update] = useCaseState(c, prog, nav.changed);
   const pm = st?.p ?? {};
-  const [picked, setPicked] = useState(null); // 解説を出す設問 { i, at: 'list'＝答えた位置 / 'board'＝箱の下 }
   const [{ cols, order }, setLayout] = useState(() => (st && CASE_LAYOUT.get(c.id)) || sortLayout(c));
-  // 箱が伸びたり前の解説が閉じたりしても、いま答えた設問が画面上で動かないようにする（ひっかけ対比と同じ）
+  // 箱が伸びたり上の解説が増えたりしても、いま答えた設問が画面上で動かないようにする（ひっかけ対比と同じ）
   const anchor = useRef(null);
   useLayoutEffect(() => {
     const a = anchor.current;
@@ -622,7 +620,6 @@ function SortCase({ c, theme, nav }) {
     if (el) anchor.current = { el, top: el.getBoundingClientRect().top };
     if (col === c.prompts[i].ans) {
       if (tries === 0) prog.answer(k, true); // 最初の答えが正解のときだけ習得（✓OK）
-      setPicked({ i, at: 'list' });
       update((s) => ({ p: { ...(s?.p ?? {}), [i]: { tries, solved: true } } }));
     } else {
       if (tries === 0) prog.answer(k, false);
@@ -630,9 +627,6 @@ function SortCase({ c, theme, nav }) {
     }
   };
   const rest = order.filter((i) => !pm[i]?.solved);
-  // inList＝答えた位置に解説を出す設問。無いときは、箱の下に1問（shown）を出す
-  const inList = picked?.at === 'list' && pm[picked.i]?.solved ? picked.i : null;
-  const shown = inList != null ? null : picked != null && pm[picked.i]?.solved ? picked.i : order.filter((i) => pm[i]?.solved).at(-1);
   const hidden = unsolvedCols(c, pm);
   const allDone = !rest.length;
   // 正誤はこの画面で最初に選んだ答えで出す（ピン留めの有無では変えない）
@@ -643,26 +637,22 @@ function SortCase({ c, theme, nav }) {
       <h3 className="mb-1 text-sm font-extrabold text-slate-500">{c.title}</h3>
       <p className="mb-3 px-0.5 text-sm text-slate-700"><Prose text={c.lead} /></p>
       <p className="mb-1.5 px-0.5 text-xs text-slate-500">どの問いからでも、当てはまる分類をタップ。解いた問いは箱に入ります。</p>
-      <SortBoard c={c} cols={cols} order={order} pm={pm} shown={inList ?? shown} onShow={(i) => setPicked({ i, at: 'board' })} />
-      {shown != null && <SortDetail c={c} p={c.prompts[shown]} i={shown} hidden={hidden} />}
+      <SortBoard c={c} cols={cols} order={order} pm={pm} onShow={(i) => document.querySelector(`[data-forecast-slot="${i}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />
       {!allDone && <p className="mb-1.5 px-0.5 text-xs font-bold text-slate-500" data-forecast-rest>残り{rest.length}問</p>}
       <div className="space-y-2">
-        {order.map((i) => {
-          if (pm[i]?.solved && i !== inList) return null;
-          return (
-            <div key={i} data-forecast-slot={i}>
-              {i === inList
-                ? <SortDetail c={c} p={c.prompts[i]} i={i} hidden={hidden} correct />
-                : <SortPrompt c={c} cols={cols} p={c.prompts[i]} i={i} ps={pm[i]} onPick={(col) => pick(i, col)} />}
-            </div>
-          );
-        })}
+        {order.map((i, n) => (
+          <div key={i} data-forecast-slot={i} className="scroll-mt-20">
+            {pm[i]?.solved
+              ? <SortDetail c={c} p={c.prompts[i]} i={i} no={n + 1} hidden={hidden} />
+              : <SortPrompt c={c} cols={cols} p={c.prompts[i]} i={i} no={n + 1} ps={pm[i]} onPick={(col) => pick(i, col)} />}
+          </div>
+        ))}
       </div>
       {allDone && (<>
         <ResultBanner ok={!missed.length} />
         {missed.length > 0 && <p data-forecast-sort-pending className="mt-2 text-center text-xs font-bold text-amber-800">まちがえたあとの選び直しは、習得済みに数えません。</p>}
         {c.sourceNote && <p className="mt-2 text-[11px] text-slate-500">{c.sourceNote}</p>}
-        <CaseAfter c={c} nav={nav} missed={missed.map((i) => `${c.id}#${i}`)} onRetry={() => { setPicked(null); setLayout(sortLayout(c)); update(null); }} />
+        <CaseAfter c={c} nav={nav} missed={missed.map((i) => `${c.id}#${i}`)} onRetry={() => { setLayout(sortLayout(c)); update(null); }} />
       </>)}
     </div>
   );

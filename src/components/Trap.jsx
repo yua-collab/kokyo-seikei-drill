@@ -25,7 +25,7 @@ const maskAnswer = (text, answer) => {
 };
 
 // 1問の状態 st：{ bad: まちがえて選んだ語, solved }。親が持つので、セットを切り替えても残る
-function Prompt({ t, p, st, hint, onPick }) {
+function Prompt({ t, p, no, st, hint, onPick }) {
   const prog = useProgress();
   const k = p.key;
   const [shake, setShake] = useState(null);
@@ -45,7 +45,7 @@ function Prompt({ t, p, st, hint, onPick }) {
   return (
     <div className="animate-fade-in rounded-2xl border border-slate-200 bg-white p-3" data-trap-prompt={p.idx}>
       <div className="mb-3 flex items-start justify-between gap-2">
-        <p className="text-base font-bold leading-relaxed text-slate-800"><Prose text={p.q} /></p>
+        <p className="text-base font-bold leading-relaxed text-slate-800"><span className="mr-1.5 text-indigo-600" data-trap-no>問{no}</span><Prose text={p.q} /></p>
         <PinBtn small on={pinned} onClick={() => prog.pin(k, !pinned)} />
       </div>
       <div className="flex flex-wrap gap-2">
@@ -68,8 +68,8 @@ function Prompt({ t, p, st, hint, onPick }) {
   );
 }
 
-// 分類の箱。解答した設問が、その分類の箱に入る。箱の中の設問をタップすると、下に全文と解説を出す
-function Board({ t, stOf, hidden, shownKey, onShow }) {
+// 分類の箱。解答した設問の要点が、その分類の箱に入る。タップすると、下に残っている問題文と解説の位置へ移動する
+function Board({ t, stOf, hidden, onShow }) {
   return (
     <div className={`mb-3 grid gap-2 ${t.items.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`} data-trap-board>
       {t.items.map((it, j) => (
@@ -80,9 +80,10 @@ function Board({ t, stOf, hidden, shownKey, onShow }) {
               const missed = stOf(p).bad.length > 0;
               return (
                 <li key={p.key} className="animate-fade-in">
-                  <button type="button" data-trap-placed={p.idx} aria-pressed={p.key === shownKey} onClick={() => onShow(p.key)}
-                    className={`block w-full rounded-lg border bg-white p-1.5 text-left text-xs font-medium leading-snug text-slate-800 ${p.key === shownKey ? 'border-indigo-500 ring-2 ring-indigo-200' : missed ? 'border-rose-300' : 'border-slate-200'}`}>
+                  <button type="button" data-trap-placed={p.idx} onClick={() => onShow(p.key)}
+                    className={`block w-full rounded-lg border bg-white p-1.5 text-left text-xs font-medium leading-snug text-slate-800 ${missed ? 'border-rose-300' : 'border-slate-200'}`}>
                     <span className="break-words">
+                      <span className="mr-1 font-extrabold text-indigo-600">問{t.prompts.indexOf(p) + 1}</span>
                       {missed && <span className="mr-0.5 text-rose-600"><IcNg /><span className="sr-only">最初の答えは不正解</span></span>}
                       <Prose text={firstSentence(safeWhy(p.why, p.answer, hidden).text) || LATER} />
                     </span>
@@ -97,16 +98,15 @@ function Board({ t, stOf, hidden, shownKey, onShow }) {
   );
 }
 
-// 解いた1問の全文と解説（同時に出すのは1問だけ）
-function Detail({ p, hidden, correct = false }) {
+// 解いた設問の問題文と解説。答えた位置にそのまま残す
+function Detail({ p, no, hidden }) {
   const why = safeWhy(p.why, p.answer, hidden);
-  const gap = correct ? '' : 'mb-3';
   const prog = useProgress();
   const pinned = prog.mark[p.key] === 'pin';
   return (
-    <div className={`animate-fade-in ${gap} rounded-2xl border border-indigo-200 bg-white p-3`} data-trap-detail={p.idx}>
+    <div className="animate-fade-in rounded-2xl border border-indigo-200 bg-white p-3" data-trap-detail={p.idx}>
       <div className="flex items-start justify-between gap-2">
-        <p className="text-sm font-bold leading-relaxed text-slate-800">{correct && <span className="mr-1 text-emerald-700"><IcOk /> 正解</span>}<span className="mr-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-xs">{p.answer}</span><Prose text={p.q} /></p>
+        <p className="text-sm font-bold leading-relaxed text-slate-800"><span className="mr-1.5 text-indigo-600" data-trap-no>問{no}</span><span className="mr-1 text-emerald-700"><IcOk /> 正解</span><span className="mr-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-xs">{p.answer}</span><Prose text={p.q} /></p>
         <PinBtn small on={pinned} onClick={() => prog.pin(p.key, !pinned)} />
       </div>
       {why.text && <ExplainBox items={[{ text: why.text }]} />}
@@ -130,7 +130,7 @@ function Summary({ t, stOf, onNext, nextLabel, onRetry }) {
       </p>
       <div className="mt-3 rounded-xl border border-rose-200/80 bg-rose-50 p-3 text-sm leading-relaxed text-rose-900" data-trap-caution>
         <p><span className="mr-1 font-bold">共テひっかけ注意：</span>「{t.items.join('」「')}」の入れ替えに注意。</p>
-        {!ok && <p className="mt-1">箱の中の×が付いた設問は、タップして解説を見直そう。まちがえたあとの選び直しは、習得済みに数えません。</p>}
+        {!ok && <p className="mt-1">箱の中の×が付いた設問は、タップすると解説の位置に移動します。まちがえたあとの選び直しは、習得済みに数えません。</p>}
       </div>
       {(tags.length > 0 || links.length > 0) && (
         <div className="mt-3 flex flex-wrap gap-1.5" data-trap-refs>
@@ -176,9 +176,8 @@ export default function Trap({ setId, onPick, tf, setTf, origin, onBack, focus =
   const [search, setSearch] = useState(''); // セット選択の検索（用語・設問の文）
   const [answers, setAnswers] = useState({}); // 設問の答え方は、セットを切り替えても残す（この画面を開いている間）
   const [listOpen, setListOpen] = useState(false); // セット一覧はふだん畳んでおく
-  const [picked, setPicked] = useState(null); // 解説を出す設問 { key, at: 'list'＝答えた位置 / 'board'＝箱の下 }
   const [hintKey, setHintKey] = useState(null); // 「対比の要点」は、最後にまちがえた1問にだけ出す
-  // 箱が伸びたり前の解説が閉じたりしても、いま答えた設問が画面上で動かないようにする
+  // 箱が伸びたり上の解説が増えたりしても、いま答えた設問が画面上で動かないようにする
   const anchor = useRef(null);
   useLayoutEffect(() => {
     const a = anchor.current;
@@ -191,17 +190,13 @@ export default function Trap({ setId, onPick, tf, setTf, origin, onBack, focus =
     const el = document.querySelector(`[data-trap-slot="${p.key}"]`);
     if (el) anchor.current = { el, top: el.getBoundingClientRect().top };
     setListOpen(false); // 解き始めたら一覧は隠す
-    if (ok) setPicked({ key: p.key, at: 'list' });
-    else setHintKey(p.key);
+    if (!ok) setHintKey(p.key);
     setAnswers((m) => { const s = m[p.key] ?? { bad: [], solved: false }; return { ...m, [p.key]: ok ? { ...s, solved: true } : { ...s, bad: [...s.bad, it] } }; });
   };
-  const retrySet = () => { setAnswers((m) => { const n = { ...m }; for (const p of t.prompts) delete n[p.key]; return n; }); setPicked(null); setRound((r) => r + 1); window.scrollTo?.({ top: 0, behavior: 'auto' }); };
+  const retrySet = () => { setAnswers((m) => { const n = { ...m }; for (const p of t.prompts) delete n[p.key]; return n; }); setRound((r) => r + 1); window.scrollTo?.({ top: 0, behavior: 'auto' }); };
   const idx = views.indexOf(view);
   const openSet = (id) => { onPick(id); setListOpen(false); setSearch(''); window.scrollTo?.({ top: 0, behavior: 'auto' }); };
   const rest = t.prompts.filter((p) => !stOf(p).solved);
-  const solvedList = t.prompts.filter((p) => stOf(p).solved);
-  const inList = picked?.at === 'list' && solvedList.some((p) => p.key === picked.key) ? picked.key : null;
-  const shown = inList ? null : solvedList.find((p) => p.key === picked?.key) ?? solvedList.at(-1);
   const allSolved = !rest.length;
   const hidden = [...new Set(rest.map((p) => p.answer))]; // まだ解いていない問いの答え
   const isLast = idx === views.length - 1;
@@ -309,18 +304,16 @@ export default function Trap({ setId, onPick, tf, setTf, origin, onBack, focus =
         ))}
       </p>
       <p className="mb-2 px-0.5 text-xs text-slate-500">どの問いからでも、当てはまる分類をタップ。解いた問いは箱に入ります。</p>
-      <Board t={t} stOf={stOf} hidden={hidden} shownKey={inList ?? shown?.key} onShow={(key) => setPicked({ key, at: 'board' })} />
-      {shown && <Detail p={shown} hidden={hidden} />}
+      <Board t={t} stOf={stOf} hidden={hidden} onShow={(key) => document.querySelector(`[data-trap-slot="${key}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />
       {!allSolved && <p className="mb-1.5 px-0.5 text-xs font-bold text-slate-500" data-trap-rest>残り{rest.length}問</p>}
       <div className="space-y-2">
-        {t.prompts.map((p) => {
-          if (stOf(p).solved && p.key !== inList) return null;
-          return (
-            <div key={p.key} data-trap-slot={p.key}>
-              {p.key === inList ? <Detail p={p} hidden={hidden} correct /> : <Prompt t={t} p={p} st={answers[p.key]} hint={p.key === hintKey} onPick={(it, ok) => pickAnswer(p, it, ok)} />}
-            </div>
-          );
-        })}
+        {t.prompts.map((p, n) => (
+          <div key={p.key} data-trap-slot={p.key} className="scroll-mt-20">
+            {stOf(p).solved
+              ? <Detail p={p} no={n + 1} hidden={hidden} />
+              : <Prompt t={t} p={p} no={n + 1} st={answers[p.key]} hint={p.key === hintKey} onPick={(it, ok) => pickAnswer(p, it, ok)} />}
+          </div>
+        ))}
       </div>
       {allSolved && <Summary t={t} stOf={stOf} onRetry={retrySet}
         onNext={() => (isLast ? (setListOpen(true), window.scrollTo?.({ top: 0, behavior: 'auto' })) : openSet(views[idx + 1].id))}
