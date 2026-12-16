@@ -47,6 +47,7 @@ function Main() {
   const [caseActId, setCaseActId] = useState(null);
   const caseScopes = useRef({}); // 履歴から戻ったとき用：key → caseScope
   const [trapOrigin, setTrapOrigin] = useState(null);
+  const [trapFocus, setTrapFocus] = useState(null); // 対比を開くとき、先に出す設問の文
   const [stage, setStage] = useState(initial.stage);
   const [scope, setScope] = useState({});
   const [ids, setIds] = useState(() => buildLists({}, prog)); // 開いた時点のIDで固定
@@ -153,6 +154,7 @@ function Main() {
         if (first) setTrapId(first.id);
       }
       setTrapOrigin(origin);
+      setTrapFocus(opts?.focus ?? null);
       setView('trap');
       toTop();
     },
@@ -377,7 +379,7 @@ function Main() {
           {view === 'forecast' && <ForecastList />}
           {view === 'forecast-theme' && forecastThemeId && <ForecastTheme key={forecastThemeId} themeId={forecastThemeId} />}
           {view === 'forecast-case' && caseScope && <ForecastCase scope={caseScope} activeId={caseActId} setActiveId={setCaseActId} onBack={finishCases} />}
-          {view === 'trap' && <Trap local={tf.subject !== '全部'} setId={trapId} onPick={setTrapId} tf={tf} setTf={setTf} origin={trapOrigin} onBack={backFromTrap} />}
+          {view === 'trap' && <Trap local={tf.subject !== '全部'} setId={trapId} onPick={setTrapId} tf={tf} setTf={setTf} origin={trapOrigin} onBack={backFromTrap} focus={trapFocus} />}
           {view === 'review' && <Review />}
           {view === 'work' && stage === 'A' && <StageA {...common} chap={aChap} setChap={setAChap} focus={focus} consumeFocus={() => setFocus(null)} />}
           {view === 'work' && stage === 'B' && <StageB {...common} bMode={bMode} setBMode={setBMode} />}

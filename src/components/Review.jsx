@@ -77,7 +77,7 @@ export default function Review() {
         <section className="mb-5" data-review-stage="T">
           <h3 className="mb-1.5 flex items-center gap-2 text-sm font-extrabold"><span className={`rounded-md px-2 py-0.5 text-xs text-white ${TONE.T}`}><IcScale className="mr-1" />対比</span>ひっかけ対比{many && <span className="text-xs font-bold text-slate-400">{w.T.length}件</span>}</h3>
           <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white ring-1 ring-slate-200">
-            {w.T.map((e) => <Row key={e.key} ch={chapterShort(e.set.ch)} title={`${e.set.items.slice(0, 2).join('／')}：Q${e.idx + 1}`} pin={e.pinned ? 1 : 0} wrong={e.wrong ? 1 : 0} onOpen={() => openTrap(e.set.id)} onTogglePin={() => prog.pin(e.key, !e.pinned)} onClearWrong={e.wrong ? () => prog.setWrong(e.key, false) : null} />)}
+            {w.T.map((e) => <Row key={e.key} ch={chapterShort(e.set.ch)} title={`${e.set.items.slice(0, 2).join('／')}：${e.prompt.q.length > 24 ? `${e.prompt.q.slice(0, 24)}…` : e.prompt.q}`} pin={e.pinned ? 1 : 0} wrong={e.wrong ? 1 : 0} onOpen={() => openTrap(e.set.id, { focus: e.prompt.q })} onTogglePin={() => prog.pin(e.key, !e.pinned)} onClearWrong={e.wrong ? () => prog.setWrong(e.key, false) : null} />)}
           </ul>
         </section>
       )}
